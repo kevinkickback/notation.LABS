@@ -1,7 +1,3 @@
-import btn1Url from '@/assets/button-icons/tekken/1.svg?url';
-import btn2Url from '@/assets/button-icons/tekken/2.svg?url';
-import btn3Url from '@/assets/button-icons/tekken/3.svg?url';
-import btn4Url from '@/assets/button-icons/tekken/4.svg?url';
 import holdBackUrl from '@/assets/motion-icons/arrows/hold/back.svg?url';
 import holdDownUrl from '@/assets/motion-icons/arrows/hold/down.svg?url';
 import holdDownBackUrl from '@/assets/motion-icons/arrows/hold/down-back.svg?url';
@@ -42,6 +38,8 @@ import tapJoystickUpUrl from '@/assets/motion-icons/joystick/tap/up.svg?url';
 import tapJoystickUpBackUrl from '@/assets/motion-icons/joystick/tap/up-back.svg?url';
 import tapJoystickUpForwardUrl from '@/assets/motion-icons/joystick/tap/up-forward.svg?url';
 
+import { TEKKEN_BUTTON_ICONS } from './tekkenButtonIcons';
+
 const ARROW_ICON_MAP: Readonly<Record<string, string>> = {
   '1': tapDownBackUrl,
   '2': tapDownUrl,
@@ -75,10 +73,10 @@ const ARROW_ICON_MAP: Readonly<Record<string, string>> = {
   DB: holdDownBackUrl,
   UF: holdUpForwardUrl,
   UB: holdUpBackUrl,
-  '1b': btn1Url,
-  '2b': btn2Url,
-  '3b': btn3Url,
-  '4b': btn4Url,
+  '1b': TEKKEN_BUTTON_ICONS['1'],
+  '2b': TEKKEN_BUTTON_ICONS['2'],
+  '3b': TEKKEN_BUTTON_ICONS['3'],
+  '4b': TEKKEN_BUTTON_ICONS['4'],
 };
 
 const HOLD_ARROW_ICON_MAP: Readonly<Record<string, string>> = {

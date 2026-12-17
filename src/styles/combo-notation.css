@@ -1,0 +1,118 @@
+.combo-connected {
+  --combo-chevron-depth: 0.5em;
+  --combo-landing-slant: 0.8em;
+  --combo-edge-mark: 0.24em;
+  gap: 0.4em;
+}
+
+.combo-connected-section,
+.combo-connected-tile {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.combo-connected-tile {
+  --leading: 0px;
+  --leading-top: 0px;
+  --trailing: 0px;
+  --trailing-top: var(--trailing);
+  --trailing-middle: 0px;
+  position: relative;
+  --tile-fill: color-mix(in oklab, var(--foreground) 13%, var(--card));
+  min-height: 3em;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.125em;
+  padding: 0.25em calc(0.5em + var(--trailing)) 0.25em
+    calc(0.5em + var(--leading));
+  background: var(--tile-fill);
+  clip-path: polygon(
+    var(--leading-top) 0,
+    calc(100% - var(--trailing-top)) 0,
+    calc(100% - var(--trailing-middle)) 50%,
+    calc(100% - var(--trailing)) 100%,
+    0 100%,
+    var(--leading) 50%
+  );
+}
+
+.combo-connected-tile[data-leading="notch"] {
+  --leading: var(--combo-chevron-depth);
+}
+
+.combo-connected-tile:is([data-trailing="link"], [data-trailing="chain"]) {
+  --trailing: var(--combo-chevron-depth);
+}
+
+.combo-connected-tile[data-leading="landing"] {
+  --leading-top: var(--combo-landing-slant);
+  --leading: calc(var(--combo-landing-slant) / 2);
+  padding-inline-start: calc(0.5em + var(--combo-landing-slant));
+}
+
+.combo-connected-tile[data-trailing="landing"] {
+  --trailing: var(--combo-landing-slant);
+  --trailing-top: 0px;
+  --trailing-middle: calc(var(--combo-landing-slant) / 2);
+  padding-inline-end: calc(
+    0.5em +
+    var(--combo-landing-slant) +
+    var(--combo-edge-mark)
+  );
+}
+
+.combo-connected-tile[data-trailing="finish"] {
+  padding-inline-end: calc(0.5em + var(--combo-edge-mark));
+}
+
+.combo-connected-landing-edge,
+.combo-connected-tile[data-trailing="finish"]::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  background: var(--muted-foreground);
+}
+
+.combo-connected-landing-edge {
+  width: calc(var(--combo-landing-slant) + var(--combo-edge-mark));
+  clip-path: polygon(
+    calc(100% - var(--combo-edge-mark)) 0,
+    100% 0,
+    var(--combo-edge-mark) 100%,
+    0 100%
+  );
+}
+
+.combo-connected-tile[data-trailing="finish"]::after {
+  width: var(--combo-edge-mark);
+  content: "";
+}
+
+.combo-connected-connector {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  margin-inline-start: calc(2px - var(--combo-chevron-depth));
+  color: var(--muted-foreground);
+}
+
+.combo-connected-connector::before,
+.combo-connected-connector[data-connector="chain"]::after {
+  width: calc(var(--combo-chevron-depth) + 0.24em);
+  background: currentColor;
+  clip-path: polygon(
+    0 0,
+    0.24em 0,
+    100% 50%,
+    0.24em 100%,
+    0 100%,
+    var(--combo-chevron-depth) 50%
+  );
+  content: "";
+}
+
+.combo-connected-connector[data-connector="chain"]::after {
+  margin-inline-start: -0.28em;
+}

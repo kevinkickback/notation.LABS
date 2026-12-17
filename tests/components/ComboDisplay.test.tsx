@@ -6,8 +6,14 @@ import { MotionIcon } from '@/components/combo/icons/MotionIcon';
 import { parseComboNotation } from '@/lib/parser';
 import type { ComboToken, Game } from '@/lib/types';
 
+const mockSettings = vi.hoisted(() => ({
+    iconSeparatorStyle: undefined as 'inline' | 'connected' | undefined,
+    accentColor: '#35d07f',
+}));
+
 vi.mock('@/context/SettingsContext', () => ({
-    useSettings: vi.fn().mockReturnValue({
+    useSettings: () => ({
+        ...mockSettings,
         colorTheme: 'dark',
         fontFamily: 'system-ui',
         notationColors: { direction: '#fff', separator: '#ccc' },
@@ -25,6 +31,38 @@ vi.mock('@/context/SettingsContext', () => ({
 }));
 
 describe('ComboDisplay', () => {
+    it('distinguishes inline icons while preserving the written separators in colored text', () => {
+        const notation = '2A , 2B > 5C |> j.4C';
+        const tokens = parseComboNotation(notation, ['A', 'B', 'C']);
+        const { container, rerender } = render(<ComboDisplay tokens={tokens} mode="visual-icons" />);
+        for (const name of ['Link', 'Chain', 'Landing']) {
+            expect(screen.getByRole('img', { name }).tagName.toLowerCase()).toBe('svg');
+        }
+        expect(container.querySelector('.combo-connected')).toBeNull();
+        rerender(<ComboDisplay tokens={tokens} mode="colored-text" />);
+        expect(container.textContent).toBe(notation.replace(/ /g, ''));
+    });
+
+    it('attaches the landing indicator to the outgoing tile and marks the finish', () => {
+        mockSettings.iconSeparatorStyle = 'connected';
+        try {
+            const tokens = parseComboNotation('2A(3) , 2B > 5C (land) j.4C', ['A', 'B', 'C']);
+            const { container } = render(<ComboDisplay tokens={tokens} mode="visual-icons" />);
+            expect(screen.getByRole('img', { name: 'Link' }).getAttribute('data-connector')).toBe('link');
+            expect(screen.getByRole('img', { name: 'Chain' }).getAttribute('data-connector')).toBe('chain');
+            expect(screen.getByRole('img', { name: 'Landing' }).getAttribute('data-connector')).toBe('landing');
+            const tiles = container.querySelectorAll('.combo-connected-tile');
+            expect(tiles).toHaveLength(4);
+            expect(tiles[0].textContent).toContain('(3)');
+            expect(tiles[2].getAttribute('data-trailing')).toBe('landing');
+            expect(tiles[2].contains(screen.getByRole('img', { name: 'Landing' }))).toBe(true);
+            expect(tiles[3].getAttribute('data-leading')).toBe('landing');
+            expect(tiles[3].getAttribute('data-trailing')).toBe('finish');
+        } finally {
+            mockSettings.iconSeparatorStyle = undefined;
+        }
+    });
+
     for (const mode of ['colored-text', 'visual-icons'] as const) {
         it.each([
             { notation: '((2L > 5M)x2 > 5H)x3', opens: 2, repeat2: ')×2', repeat3: ')×3' },
@@ -57,6 +95,15 @@ describe('ComboDisplay', () => {
             expect(screen.getByText('×3')).toBeTruthy();
         });
     }
+
+    it.each(['or', 'OR'])('keeps tilde, plus and %s inside one connected input tile', (alternative) => {
+        const tokens = parseComboNotation(`6K~5P+5H ${alternative} 5P > 2K`, ['K', 'P', 'H']);
+        const { container } = render(<ComboDisplay tokens={tokens} mode="visual-icons" iconSeparatorStyle="connected" />);
+        const tiles = container.querySelectorAll('.combo-connected-tile');
+        expect(tiles).toHaveLength(2);
+        expect(tiles[0].textContent).toMatch(/K.*~.*P.*\+.*H.*or.*P/i);
+        expect(screen.getByRole('img', { name: 'Chain' })).toBeTruthy();
+    });
 
     it('ignores unmatched repeat markers while pairing complete nested groups', () => {
         const tokens = parseComboNotation('(L > M)x2', ['L', 'M']);
@@ -498,6 +545,31 @@ describe('ComboDisplay', () => {
         expect(screen.queryByText('H')).toBeNull();
     });
 
+    it.each(['inline', 'connected'] as const)('renders the four Tekken attack assets in %s icon mode', (iconSeparatorStyle) => {
+        const game: Game = {
+            id: 'tekken-artwork',
+            name: 'Tekken',
+            notationProfile: 'tekken',
+            buttonLayout: ['1', '2', '3', '4', 'X'],
+            createdAt: 1,
+            updatedAt: 1,
+        };
+        const tokens = parseComboNotation('1+2 > 3+4 > X', game.buttonLayout, { profile: 'tekken' });
+        render(<ComboDisplay tokens={tokens} game={game} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} />);
+        const labels = ['Button 1, Left Punch', 'Button 2, Right Punch', 'Button 3, Left Kick', 'Button 4, Right Kick'];
+        const assets = labels.map(name => screen.getByRole('img', { name }).getAttribute('src'));
+        expect(assets.every(source => source && /(?:data:image\/svg\+xml|\.svg)/.test(source))).toBe(true);
+        expect(new Set(assets).size).toBe(4);
+        for (const label of labels) {
+            const button = screen.getByRole('img', { name: label });
+            expect(button.getAttribute('width')).toBe('38');
+            const svg = decodeURIComponent(button.getAttribute('src') ?? '');
+            expect(svg).toContain('stop-color:#35d07f');
+            expect(svg).toContain('fill:#e8e8e8');
+        }
+        expect(screen.getByRole('img', { name: 'Button X' }).tagName.toLowerCase()).toBe('svg');
+    });
+
     it('applies NRS hold annotations to preceding directions and buttons', () => {
         const game: Game = {
             id: 'mk1-holds',
@@ -591,7 +663,7 @@ describe('ComboDisplay', () => {
                 />,
             );
 
-            expect(screen.getAllByText('→')).toHaveLength(2);
+            expect(screen.getAllByRole('img', { name: 'Move boundary' })).toHaveLength(2);
             expect(screen.queryByText(',')).toBeNull();
         }
 
@@ -604,8 +676,28 @@ describe('ComboDisplay', () => {
             <ComboDisplay tokens={tekken7Combo} game={game} mode="visual-icons" />,
         );
 
-        expect(screen.getAllByText('→')).toHaveLength(8);
+        expect(screen.getAllByRole('img', { name: 'Move boundary' })).toHaveLength(8);
         expect(screen.queryByText(',')).toBeNull();
+    });
+
+    it.each([
+        { profile: 'nrs', notation: 'F22, DB2 > F1+2', boundaries: 2 },
+        { profile: 'tekken', notation: 'WS1,2 ► uf1 → f2,3', boundaries: 2 },
+        { profile: 'tekken', notation: 'f,N,D/F+2', boundaries: 2 },
+    ] as const)('keeps $profile move boundaries in connected notation for $notation', ({ profile, notation, boundaries }) => {
+        const game: Game = {
+            id: profile,
+            name: profile,
+            notationProfile: profile,
+            buttonLayout: ['1', '2', '3', '4'],
+            createdAt: 1,
+            updatedAt: 1,
+        };
+        const tokens = parseComboNotation(notation, game.buttonLayout, { profile });
+        const { container } = render(<ComboDisplay tokens={tokens} game={game} mode="visual-icons" iconSeparatorStyle="connected" />);
+        expect(container.querySelectorAll('.combo-connected-tile')).toHaveLength(boundaries + 1);
+        expect(screen.getAllByRole('img', { name: 'Move boundary' })).toHaveLength(boundaries);
+        expect(screen.getAllByRole('img', { name: /Button 2/ }).length).toBeGreaterThan(0);
     });
 
     it('keeps Tekken 7 input spacing readable in colored text', () => {

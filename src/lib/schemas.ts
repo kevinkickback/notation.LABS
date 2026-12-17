@@ -140,6 +140,7 @@ export const settingsSchema = z.object({
     .catchall(z.string()),
   displayMode: z.enum(['colored-text', 'visual-icons']),
   iconStyle: z.enum(['round', 'square', 'hexagon']),
+  iconSeparatorStyle: z.enum(['inline', 'connected']).optional(),
   comboScale: z.number(),
   autoUpdate: z.boolean(),
   confirmBeforeDelete: z.boolean(),

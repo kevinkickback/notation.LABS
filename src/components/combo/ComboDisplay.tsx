@@ -1,12 +1,19 @@
-import { type ReactNode, useMemo } from 'react';
+import { Fragment, type ReactNode, useMemo } from 'react';
+import '@/styles/combo-notation.css';
 import { getTokenColor } from '@/components/combo/comboDisplayUtils';
 import { useSettings } from '@/context/SettingsContext';
+import { getAccentAppearance } from '@/lib/accentAppearance';
 import { readableColor } from '@/lib/colorContrast';
 import {
   getButtonAccessibilityLabel,
   getMechanicAccessibilityLabel,
 } from '@/lib/notationProfiles';
-import type { ComboToken, Game, NotationColors } from '@/lib/types';
+import type {
+  ComboToken,
+  Game,
+  NotationColors,
+  UserSettings,
+} from '@/lib/types';
 import {
   DIRECTION_MODIFIERS,
   DIRECTION_NAMES,
@@ -26,12 +33,36 @@ import { ButtonIcon } from './icons/ButtonIcon';
 import { CounterHitIcon } from './icons/CounterHitIcon';
 import { MotionIcon } from './icons/MotionIcon';
 
+const STANDARD_ICON_SEPARATORS = new Map<
+  string,
+  { kind: 'link' | 'chain' | 'landing'; label: string; glyph: string }
+>([
+  [',', { kind: 'link', label: 'Link', glyph: '→' }],
+  ['>', { kind: 'chain', label: 'Chain', glyph: '›' }],
+  ['|>', { kind: 'landing', label: 'Landing', glyph: '|›' }],
+] as const);
+
+const INLINE_SEPARATOR_PATHS = {
+  link: { width: 28, path: 'M3 16h22m-7-7 7 7-7 7' },
+  chain: { width: 18, path: 'M5 8l8 8-8 8' },
+  landing: { width: 25, path: 'M5 9v14m7-14 8 7-8 7' },
+};
+
+const CONNECTED_INLINE_OPERATORS = new Set(['~', '+', 'or']);
+const TEKKEN_INLINE_OPERATORS = new Set(['<', ':', '#', '.', '_']);
+const MOVE_BOUNDARY_CONNECTOR = {
+  kind: 'chain',
+  label: 'Move boundary',
+} as const;
+
 interface ComboDisplayProps {
   tokens: ComboToken[];
   game?: Game;
   mode?: 'colored-text' | 'visual-icons';
   className?: string;
   notationColors?: NotationColors;
+  iconSeparatorStyle?: UserSettings['iconSeparatorStyle'];
+  scale?: number;
 }
 
 export function ComboDisplay({
@@ -40,13 +71,32 @@ export function ComboDisplay({
   mode = 'colored-text',
   className = '',
   notationColors,
+  iconSeparatorStyle,
+  scale,
 }: ComboDisplayProps) {
   const settings = useSettings();
   const colors = notationColors ?? settings.notationColors;
-  const comboScale = settings.comboScale ?? 1;
+  const comboScale = scale ?? settings.comboScale ?? 1;
   const iconStyle = settings.iconStyle ?? 'hexagon';
   const motionIconStyle = settings.motionIconStyle ?? 'joystick';
   const notationProfile = game?.notationProfile ?? 'standard';
+  const connected =
+    (iconSeparatorStyle ?? settings.iconSeparatorStyle) === 'connected';
+  const tekkenAccent = useMemo(
+    () =>
+      notationProfile === 'tekken' && mode === 'visual-icons'
+        ? getAccentAppearance(settings.accentColor).background
+        : undefined,
+    [notationProfile, mode, settings.accentColor],
+  );
+  // Tekken 8 uses commas within moves when an explicit move boundary is present.
+  const tekkenCommasAreInternal =
+    notationProfile === 'tekken' &&
+    tokens.some(
+      (token) =>
+        token.type === 'separator' &&
+        TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(token.value),
+    );
   const nrsHoldAssociations = useMemo(
     () =>
       notationProfile === 'nrs'
@@ -293,6 +343,8 @@ export function ComboDisplay({
         const buttonIcon = (
           <ButtonIcon
             button={token.value}
+            notationProfile={notationProfile}
+            accentColor={tekkenAccent}
             size={Math.round(30 * comboScale)}
             color={color}
             iconStyle={iconStyle}
@@ -374,6 +426,8 @@ export function ComboDisplay({
                 </span>
                 <ButtonIcon
                   button={normalizedButton}
+                  notationProfile={notationProfile}
+                  accentColor={tekkenAccent}
                   size={Math.round(30 * comboScale)}
                   color={color}
                   iconStyle={iconStyle}
@@ -436,29 +490,61 @@ export function ComboDisplay({
           </span>
         );
       }
-      case 'separator':
-        // Explicit Tekken 8-style boundaries make commas internal connectors.
-        // Without one, commas remain legacy Tekken 7 move separators.
-        if (notationProfile === 'tekken' && token.value === ',') {
-          const hasExplicitMoveBoundary = tokens.some(
-            (candidate) =>
-              candidate.type === 'separator' &&
-              TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(candidate.value),
+      case 'separator': {
+        if (tekkenCommasAreInternal && token.value === ',') return null;
+        const separator =
+          notationProfile === 'standard'
+            ? STANDARD_ICON_SEPARATORS.get(token.value)
+            : undefined;
+        const moveBoundary =
+          TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(token.value) ||
+          token.value === ',';
+        const glyph = separator?.glyph ?? (moveBoundary ? '→' : token.value);
+        const inlineSeparator =
+          separator ??
+          (token.value === '|>'
+            ? STANDARD_ICON_SEPARATORS.get(token.value)
+            : moveBoundary
+              ? ({ kind: 'link', label: 'Move boundary' } as const)
+              : undefined);
+        if (!connected && inlineSeparator) {
+          const { width, path } = INLINE_SEPARATOR_PATHS[inlineSeparator.kind];
+          const scale = comboScale * (notationProfile === 'tekken' ? 1.125 : 1);
+          return (
+            <svg
+              key={idx}
+              role="img"
+              aria-label={inlineSeparator.label}
+              className="mx-1 shrink-0"
+              width={width * scale}
+              height={32 * scale}
+              viewBox={`0 0 ${width} 32`}
+              fill="none"
+              stroke={color}
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={path} />
+            </svg>
           );
-          if (hasExplicitMoveBoundary) return null;
         }
         return (
           <span
             key={idx}
-            className="font-bold mx-1"
+            className="font-bold mx-1 leading-none"
             style={{ color, fontSize: `${1.5 * comboScale}rem` }}
           >
-            {TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(token.value) ||
-            token.value === ','
-              ? '→'
-              : token.value}
+            {separator ? (
+              <span role="img" aria-label={separator.label}>
+                {glyph}
+              </span>
+            ) : (
+              glyph
+            )}
           </span>
         );
+      }
       default:
         return (
           <span
@@ -486,6 +572,100 @@ export function ComboDisplay({
                 renderColoredToken(token, flatIndex, group.buttonColor),
               )}
             </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (connected) {
+    const getConnector = (value: string) => {
+      if (value === '|>') return STANDARD_ICON_SEPARATORS.get(value);
+      const explicitBoundary = TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(value);
+      if (notationProfile === 'standard') {
+        return STANDARD_ICON_SEPARATORS.get(explicitBoundary ? '>' : value);
+      }
+      if (explicitBoundary || (value === ',' && !tekkenCommasAreInternal)) {
+        return MOVE_BOUNDARY_CONNECTOR;
+      }
+    };
+    const sections: Array<{
+      key: number;
+      content: ReactNode[];
+      separator?: { token: ComboToken; flatIndex: number };
+    }> = [];
+    let content: ReactNode[] = [];
+    for (const group of indexedGroups) {
+      const first = group.tokens[0];
+      if (
+        first.token.type === 'separator' &&
+        !CONNECTED_INLINE_OPERATORS.has(first.token.value.toLowerCase()) &&
+        !(
+          notationProfile === 'tekken' &&
+          TEKKEN_INLINE_OPERATORS.has(first.token.value)
+        ) &&
+        !(tekkenCommasAreInternal && first.token.value === ',')
+      ) {
+        sections.push({ key: first.flatIndex, content, separator: first });
+        content = [];
+      } else {
+        for (const { token, flatIndex } of group.tokens) {
+          const icon = renderIconToken(token, flatIndex, group.buttonColor);
+          if (icon !== null) content.push(icon);
+        }
+      }
+    }
+    if (content.length) sections.push({ key: tokens.length, content });
+
+    return (
+      <div
+        className={`combo-display combo-connected flex flex-wrap items-center ${className}`}
+        style={{ fontSize: `${comboScale}rem` }}
+      >
+        {sections.map(({ key, content, separator }, index) => {
+          const connector = separator && getConnector(separator.token.value);
+          const previous = sections[index - 1];
+          const previousConnector =
+            previous?.separator && getConnector(previous.separator.token.value);
+          const leading =
+            previousConnector?.kind === 'landing'
+              ? 'landing'
+              : previousConnector
+                ? 'notch'
+                : 'flat';
+          return (
+            <Fragment key={key}>
+              {content.length > 0 && (
+                <span className="combo-connected-section">
+                  <span
+                    className="combo-connected-tile"
+                    data-leading={leading}
+                    data-trailing={separator ? connector?.kind : 'finish'}
+                  >
+                    {content}
+                    {connector?.kind === 'landing' && (
+                      <span
+                        className="combo-connected-landing-edge"
+                        data-connector="landing"
+                        role="img"
+                        aria-label={connector.label}
+                      />
+                    )}
+                  </span>
+                  {connector && connector.kind !== 'landing' && (
+                    <span
+                      className="combo-connected-connector"
+                      data-connector={connector.kind}
+                      role="img"
+                      aria-label={connector.label}
+                    />
+                  )}
+                </span>
+              )}
+              {separator &&
+                (!connector || !content.length) &&
+                renderIconToken(separator.token, separator.flatIndex)}
+            </Fragment>
           );
         })}
       </div>
