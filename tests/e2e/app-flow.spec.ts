@@ -78,6 +78,42 @@ test('uses the selected notation mode in both add and edit combo previews', asyn
   await expect(edit.getByRole('img', { name: 'Chain', exact: true })).toBeVisible();
 });
 
+test('keeps every direction of a wide motion visible in the connected preview', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 650 });
+  await navigateToComboView(page);
+  await page.evaluate(async () => {
+    const path = '/src/lib/storage/indexedDbStorage.ts';
+    const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+    await indexedDbStorage.settings.update({
+      displayMode: 'visual-icons',
+      iconSeparatorStyle: 'connected',
+      motionIconStyle: 'arrows',
+    });
+  });
+
+  await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: /add combo for/i });
+  await editor.getByRole('textbox', { name: 'Notation', exact: true }).fill('1080H > j.H');
+  const tile = editor.locator('.combo-connected-tile').first();
+  const arrows = tile.locator('img');
+  await expect(arrows).toHaveCount(24);
+  const layout = await arrows.evaluateAll(images => {
+    const parent = images[0].closest('.combo-connected-tile');
+    if (!parent) throw new Error('Missing motion tile');
+    const tileBounds = parent.getBoundingClientRect();
+    const style = getComputedStyle(parent);
+    const left = tileBounds.left + Number.parseFloat(style.paddingLeft);
+    const right = tileBounds.right - Number.parseFloat(style.paddingRight);
+    const bounds = images.map(image => image.getBoundingClientRect());
+    return {
+      allWithinTile: bounds.every(box => box.width > 0 && box.left >= left - 1 && box.right <= right + 1),
+      rowCount: new Set(bounds.map(box => box.top)).size,
+    };
+  });
+  expect(layout.allWithinTile).toBe(true);
+  expect(layout.rowCount).toBeGreaterThan(1);
+});
+
 async function navigateToComboView(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /notation/i })).toBeVisible();

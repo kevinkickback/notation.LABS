@@ -38,6 +38,11 @@
   );
 }
 
+.combo-connected-tile .motion-icon--steps {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
 .combo-connected-tile[data-leading="notch"] {
   --leading: var(--combo-chevron-depth);
 }

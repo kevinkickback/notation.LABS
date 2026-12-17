@@ -341,7 +341,9 @@ export function MotionIcon({
 
     if (allDecomposable) {
       return (
-        <div className={`inline-flex items-center gap-0.5 ${className}`}>
+        <div
+          className={`motion-icon--steps inline-flex items-center gap-0.5 ${className}`}
+        >
           {arrowSteps.map((step, index) => (
             <img
               // biome-ignore lint/suspicious/noArrayIndexKey: order is stable
@@ -372,7 +374,7 @@ export function MotionIcon({
 
     return (
       <div
-        className={`motion-icon--joystick inline-flex items-center gap-0.5${hold ? ' motion-icon--hold' : ''} ${className}`}
+        className={`motion-icon--joystick motion-icon--steps inline-flex items-center gap-0.5${hold ? ' motion-icon--hold' : ''} ${className}`}
         role="img"
         aria-label={motionLabel}
       >

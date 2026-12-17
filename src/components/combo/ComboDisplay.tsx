@@ -582,6 +582,28 @@ export function ComboDisplay({
     );
   }
 
+  // Treat a run of visual boundaries that contains a landing as one marker.
+  // Text mode above shows the original notation.
+  const iconGroups: typeof indexedGroups = [];
+  const boundaries: typeof indexedGroups = [];
+  const flushBoundaries = () => {
+    const landing = boundaries.find(
+      ({ tokens: [{ token }] }) => token.value === '|>',
+    );
+    iconGroups.push(...(landing ? [landing] : boundaries));
+    boundaries.length = 0;
+  };
+  for (const group of indexedGroups) {
+    const { token } = group.tokens[0];
+    if (token.type === 'separator' && getIconSeparator(token.value)) {
+      boundaries.push(group);
+    } else {
+      flushBoundaries();
+      iconGroups.push(group);
+    }
+  }
+  flushBoundaries();
+
   if (connected) {
     const sections: Array<{
       key: number;
@@ -589,7 +611,7 @@ export function ComboDisplay({
       separator?: { token: ComboToken; flatIndex: number };
     }> = [];
     let content: ReactNode[] = [];
-    for (const group of indexedGroups) {
+    for (const group of iconGroups) {
       const first = group.tokens[0];
       if (
         first.token.type === 'separator' &&
@@ -600,19 +622,6 @@ export function ComboDisplay({
         ) &&
         !(tekkenCommasAreInternal && first.token.value === ',')
       ) {
-        // A landing marker can be written between two move boundaries.
-        const previous = sections[sections.length - 1];
-        if (!content.length && previous?.separator) {
-          const preceding = getIconSeparator(previous.separator.token.value);
-          const current = getIconSeparator(first.token.value);
-          if (preceding && current) {
-            if (preceding.kind === 'landing') continue;
-            if (current.kind === 'landing') {
-              previous.separator = first;
-              continue;
-            }
-          }
-        }
         sections.push({ key: first.flatIndex, content, separator: first });
         content = [];
       } else {
@@ -692,7 +701,7 @@ export function ComboDisplay({
     <div
       className={`combo-display flex flex-wrap items-center gap-2 ${className}`}
     >
-      {indexedGroups.map((group, groupIdx) => {
+      {iconGroups.map((group, groupIdx) => {
         const groupKey = `${groupIdx}-${group.tokens.map(({ token }) => token.value).join('')}`;
         return (
           <div key={groupKey} className="flex items-center gap-1">

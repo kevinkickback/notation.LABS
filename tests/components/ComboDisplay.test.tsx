@@ -70,6 +70,16 @@ describe('ComboDisplay', () => {
         },
     );
 
+    it('coalesces landing shorthand in Inline icons and preserves the source in colored text', () => {
+        const tokens = parseComboNotation('j.H > (Land) > 2M');
+        const { container, rerender } = render(<ComboDisplay tokens={tokens} mode="visual-icons" />);
+        expect(screen.getByRole('img', { name: 'Landing' })).toBeTruthy();
+        expect(screen.queryByRole('img', { name: 'Chain' })).toBeNull();
+
+        rerender(<ComboDisplay tokens={tokens} mode="colored-text" />);
+        expect(container.textContent).toBe('j.H>(Land)>2M');
+    });
+
     it('uses the separator color override for connected marks', () => {
         const tokens = parseComboNotation('L , M > H |> L');
         const { container } = render(
