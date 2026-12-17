@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ComboDisplay } from '@/components/combo/ComboDisplay';
 import { getRepeatParenIndices } from '@/components/combo/comboDisplayUtils';
+import { ButtonIcon } from '@/components/combo/icons/ButtonIcon';
 import { MotionIcon } from '@/components/combo/icons/MotionIcon';
 import { parseComboNotation } from '@/lib/parser';
 import type { ComboToken, Game } from '@/lib/types';
@@ -41,6 +42,38 @@ describe('ComboDisplay', () => {
         expect(container.querySelector('.combo-connected')).toBeNull();
         rerender(<ComboDisplay tokens={tokens} mode="colored-text" />);
         expect(container.textContent).toBe(notation.replace(/ /g, ''));
+    });
+
+    it.each(['inline', 'connected'] as const)('renders Standard boundary aliases as chains in %s mode', (iconSeparatorStyle) => {
+        const tokens = parseComboNotation('L > M → H » L');
+        render(<ComboDisplay tokens={tokens} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} />);
+        expect(screen.getAllByRole('img', { name: 'Chain' })).toHaveLength(3);
+        expect(screen.queryByRole('img', { name: 'Move boundary' })).toBeNull();
+    });
+
+    it('uses the separator color override for connected marks', () => {
+        const tokens = parseComboNotation('L , M > H |> L');
+        const { container } = render(
+            <ComboDisplay
+                tokens={tokens}
+                mode="visual-icons"
+                iconSeparatorStyle="connected"
+                notationColors={{ direction: '#fff', separator: '#c84070' }}
+            />,
+        );
+        const layout = container.querySelector<HTMLElement>('.combo-connected');
+        expect(layout?.style.getPropertyValue('--combo-separator-color')).toContain('oklch(from #c84070 ');
+    });
+
+    it.each([
+        ['#e8e8e8', '#000'],
+        ['#111111', '#fff'],
+    ])('adds a contrasting inner ring to the Tekken button with accent %s', (accentColor, foreground) => {
+        render(<ButtonIcon button="1" notationProfile="tekken" accentColor={accentColor} />);
+        const source = screen.getByRole('img', { name: 'Button 1' }).getAttribute('src') ?? '';
+        const svg = decodeURIComponent(source);
+        expect(svg).toContain(`stop-color:${accentColor}`);
+        expect(svg).toContain(`<circle r="10" fill="none" stroke="${foreground}" stroke-width="3"/>`);
     });
 
     it('attaches the landing indicator to the outgoing tile and marks the finish', () => {

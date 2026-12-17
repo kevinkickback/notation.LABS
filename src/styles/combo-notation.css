@@ -76,6 +76,7 @@
 }
 
 .combo-connected-landing-edge {
+  background: var(--combo-separator-color);
   width: calc(var(--combo-landing-slant) + var(--combo-edge-mark));
   clip-path: polygon(
     calc(100% - var(--combo-edge-mark)) 0,
@@ -95,7 +96,7 @@
   align-items: stretch;
   flex: none;
   margin-inline-start: calc(2px - var(--combo-chevron-depth));
-  color: var(--muted-foreground);
+  color: var(--combo-separator-color);
 }
 
 .combo-connected-connector::before,

@@ -35,12 +35,16 @@ test('previews both icon separator layouts and remembers the choice', async ({ p
   });
   expect(metrics).toBeLessThan(1);
   await expect(inlineLanding.locator('path')).toHaveAttribute('d', /^M5 9v14/);
+  const separatorColor = await inlineChain.evaluate(chain => getComputedStyle(chain).stroke);
   await settings.getByRole('radio', { name: 'Connected', exact: true }).click();
   const preview = settings.locator('.notation-preview .combo-connected');
   await expect(preview.locator('.combo-connected-tile')).toHaveCount(4);
   const landing = preview.getByRole('img', { name: 'Landing', exact: true });
   const receiver = preview.locator('.combo-connected-tile').last();
   await expect(landing).toBeVisible();
+  await expect(landing).toHaveCSS('background-color', separatorColor);
+  const chain = preview.getByRole('img', { name: 'Chain', exact: true });
+  expect(await chain.evaluate(mark => getComputedStyle(mark, '::before').backgroundColor)).toBe(separatorColor);
   await expect(receiver).toHaveAttribute('data-leading', 'landing');
   await expect(receiver).toHaveAttribute('data-trailing', 'finish');
   const seam = await landing.evaluate(mark => {

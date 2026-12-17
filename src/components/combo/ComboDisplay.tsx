@@ -1,9 +1,10 @@
-import { Fragment, type ReactNode, useMemo } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
 import '@/styles/combo-notation.css';
 import { getTokenColor } from '@/components/combo/comboDisplayUtils';
 import { useSettings } from '@/context/SettingsContext';
 import { getAccentAppearance } from '@/lib/accentAppearance';
 import { readableColor } from '@/lib/colorContrast';
+import { DEFAULT_SETTINGS } from '@/lib/defaults';
 import {
   getButtonAccessibilityLabel,
   getMechanicAccessibilityLabel,
@@ -41,6 +42,12 @@ const STANDARD_ICON_SEPARATORS = new Map<
   ['>', { kind: 'chain', label: 'Chain', glyph: '›' }],
   ['|>', { kind: 'landing', label: 'Landing', glyph: '|›' }],
 ] as const);
+
+function getStandardIconSeparator(value: string) {
+  return STANDARD_ICON_SEPARATORS.get(
+    TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(value) ? '>' : value,
+  );
+}
 
 const INLINE_SEPARATOR_PATHS = {
   link: { width: 28, path: 'M3 16h22m-7-7 7 7-7 7' },
@@ -494,7 +501,7 @@ export function ComboDisplay({
         if (tekkenCommasAreInternal && token.value === ',') return null;
         const separator =
           notationProfile === 'standard'
-            ? STANDARD_ICON_SEPARATORS.get(token.value)
+            ? getStandardIconSeparator(token.value)
             : undefined;
         const moveBoundary =
           TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(token.value) ||
@@ -583,7 +590,7 @@ export function ComboDisplay({
       if (value === '|>') return STANDARD_ICON_SEPARATORS.get(value);
       const explicitBoundary = TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(value);
       if (notationProfile === 'standard') {
-        return STANDARD_ICON_SEPARATORS.get(explicitBoundary ? '>' : value);
+        return getStandardIconSeparator(value);
       }
       if (explicitBoundary || (value === ',' && !tekkenCommasAreInternal)) {
         return MOVE_BOUNDARY_CONNECTOR;
@@ -620,7 +627,14 @@ export function ComboDisplay({
     return (
       <div
         className={`combo-display combo-connected flex flex-wrap items-center ${className}`}
-        style={{ fontSize: `${comboScale}rem` }}
+        style={
+          {
+            fontSize: `${comboScale}rem`,
+            '--combo-separator-color': readableColor(
+              colors.separator || DEFAULT_SETTINGS.notationColors.separator,
+            ),
+          } as CSSProperties
+        }
       >
         {sections.map(({ key, content, separator }, index) => {
           const connector = separator && getConnector(separator.token.value);
