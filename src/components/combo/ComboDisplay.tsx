@@ -43,23 +43,18 @@ const STANDARD_ICON_SEPARATORS = new Map<
   ['|>', { kind: 'landing', label: 'Landing', glyph: '|›' }],
 ] as const);
 
-function getStandardIconSeparator(value: string) {
-  return STANDARD_ICON_SEPARATORS.get(
-    TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(value) ? '>' : value,
-  );
-}
-
 const INLINE_SEPARATOR_PATHS = {
   link: { width: 28, path: 'M3 16h22m-7-7 7 7-7 7' },
   chain: { width: 18, path: 'M5 8l8 8-8 8' },
   landing: { width: 25, path: 'M5 9v14m7-14 8 7-8 7' },
 };
 
-const CONNECTED_INLINE_OPERATORS = new Set(['~', '+', 'or']);
-const TEKKEN_INLINE_OPERATORS = new Set(['<', ':', '#', '.', '_']);
+const CONNECTED_INLINE_OPERATORS = new Set(['~', '+', 'or', '/', '_']);
+const TEKKEN_INLINE_OPERATORS = new Set(['<', ':', '#', '.']);
 const MOVE_BOUNDARY_CONNECTOR = {
   kind: 'chain',
   label: 'Move boundary',
+  glyph: '→',
 } as const;
 
 interface ComboDisplayProps {
@@ -224,6 +219,20 @@ export function ComboDisplay({
         {token.rawValue}
       </span>
     );
+  };
+
+  const getIconSeparator = (value: string) => {
+    if (value === '|>') return STANDARD_ICON_SEPARATORS.get(value);
+    if (value === 'link' || value === 'linked') {
+      return STANDARD_ICON_SEPARATORS.get(',');
+    }
+    const explicitBoundary = TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(value);
+    if (notationProfile === 'standard') {
+      return STANDARD_ICON_SEPARATORS.get(explicitBoundary ? '>' : value);
+    }
+    if (explicitBoundary || (value === ',' && !tekkenCommasAreInternal)) {
+      return MOVE_BOUNDARY_CONNECTOR;
+    }
   };
 
   const renderIconToken = (
@@ -499,29 +508,17 @@ export function ComboDisplay({
       }
       case 'separator': {
         if (tekkenCommasAreInternal && token.value === ',') return null;
-        const separator =
-          notationProfile === 'standard'
-            ? getStandardIconSeparator(token.value)
-            : undefined;
-        const moveBoundary =
-          TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(token.value) ||
-          token.value === ',';
-        const glyph = separator?.glyph ?? (moveBoundary ? '→' : token.value);
-        const inlineSeparator =
-          separator ??
-          (token.value === '|>'
-            ? STANDARD_ICON_SEPARATORS.get(token.value)
-            : moveBoundary
-              ? ({ kind: 'link', label: 'Move boundary' } as const)
-              : undefined);
-        if (!connected && inlineSeparator) {
-          const { width, path } = INLINE_SEPARATOR_PATHS[inlineSeparator.kind];
+        const separator = getIconSeparator(token.value);
+        if (!connected && separator) {
+          const kind =
+            separator === MOVE_BOUNDARY_CONNECTOR ? 'link' : separator.kind;
+          const { width, path } = INLINE_SEPARATOR_PATHS[kind];
           const scale = comboScale * (notationProfile === 'tekken' ? 1.125 : 1);
           return (
             <svg
               key={idx}
               role="img"
-              aria-label={inlineSeparator.label}
+              aria-label={separator.label}
               className="mx-1 shrink-0"
               width={width * scale}
               height={32 * scale}
@@ -544,10 +541,10 @@ export function ComboDisplay({
           >
             {separator ? (
               <span role="img" aria-label={separator.label}>
-                {glyph}
+                {separator.glyph}
               </span>
             ) : (
-              glyph
+              token.value
             )}
           </span>
         );
@@ -586,16 +583,6 @@ export function ComboDisplay({
   }
 
   if (connected) {
-    const getConnector = (value: string) => {
-      if (value === '|>') return STANDARD_ICON_SEPARATORS.get(value);
-      const explicitBoundary = TEKKEN_EXPLICIT_MOVE_BOUNDARIES.has(value);
-      if (notationProfile === 'standard') {
-        return getStandardIconSeparator(value);
-      }
-      if (explicitBoundary || (value === ',' && !tekkenCommasAreInternal)) {
-        return MOVE_BOUNDARY_CONNECTOR;
-      }
-    };
     const sections: Array<{
       key: number;
       content: ReactNode[];
@@ -613,6 +600,19 @@ export function ComboDisplay({
         ) &&
         !(tekkenCommasAreInternal && first.token.value === ',')
       ) {
+        // A landing marker can be written between two move boundaries.
+        const previous = sections[sections.length - 1];
+        if (!content.length && previous?.separator) {
+          const preceding = getIconSeparator(previous.separator.token.value);
+          const current = getIconSeparator(first.token.value);
+          if (preceding && current) {
+            if (preceding.kind === 'landing') continue;
+            if (current.kind === 'landing') {
+              previous.separator = first;
+              continue;
+            }
+          }
+        }
         sections.push({ key: first.flatIndex, content, separator: first });
         content = [];
       } else {
@@ -637,10 +637,12 @@ export function ComboDisplay({
         }
       >
         {sections.map(({ key, content, separator }, index) => {
-          const connector = separator && getConnector(separator.token.value);
+          const connector =
+            separator && getIconSeparator(separator.token.value);
           const previous = sections[index - 1];
           const previousConnector =
-            previous?.separator && getConnector(previous.separator.token.value);
+            previous?.separator &&
+            getIconSeparator(previous.separator.token.value);
           const leading =
             previousConnector?.kind === 'landing'
               ? 'landing'

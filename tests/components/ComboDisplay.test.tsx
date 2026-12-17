@@ -51,6 +51,25 @@ describe('ComboDisplay', () => {
         expect(screen.queryByRole('img', { name: 'Move boundary' })).toBeNull();
     });
 
+    it.each(['inline', 'connected'] as const)('renders word-form link aliases as links in %s mode', (iconSeparatorStyle) => {
+        const tokens = parseComboNotation('L link M LINKED H');
+        render(<ComboDisplay tokens={tokens} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} />);
+        expect(screen.getAllByRole('img', { name: 'Link' })).toHaveLength(2);
+    });
+
+    it.each(['j.H > (Land) > 2M', 'j.H > |> 2M', 'j.H |> > 2M'])(
+        'attaches the landing marker across adjacent boundaries in %s',
+        (notation) => {
+            const tokens = parseComboNotation(notation);
+            const { container } = render(<ComboDisplay tokens={tokens} mode="visual-icons" iconSeparatorStyle="connected" />);
+            const tiles = container.querySelectorAll('.combo-connected-tile');
+            expect(tiles).toHaveLength(2);
+            expect(tiles[0].contains(screen.getByRole('img', { name: 'Landing' }))).toBe(true);
+            expect(tiles[1].getAttribute('data-leading')).toBe('landing');
+            expect(screen.queryByRole('img', { name: 'Chain' })).toBeNull();
+        },
+    );
+
     it('uses the separator color override for connected marks', () => {
         const tokens = parseComboNotation('L , M > H |> L');
         const { container } = render(
@@ -129,12 +148,12 @@ describe('ComboDisplay', () => {
         });
     }
 
-    it.each(['or', 'OR'])('keeps tilde, plus and %s inside one connected input tile', (alternative) => {
+    it.each(['or', 'OR', '/', '_'])('keeps tilde, plus and %s inside one connected input tile', (alternative) => {
         const tokens = parseComboNotation(`6K~5P+5H ${alternative} 5P > 2K`, ['K', 'P', 'H']);
         const { container } = render(<ComboDisplay tokens={tokens} mode="visual-icons" iconSeparatorStyle="connected" />);
         const tiles = container.querySelectorAll('.combo-connected-tile');
         expect(tiles).toHaveLength(2);
-        expect(tiles[0].textContent).toMatch(/K.*~.*P.*\+.*H.*or.*P/i);
+        expect(tiles[0].textContent).toMatch(/K.*~.*P.*\+.*H.*(?:or|\/|_).*P/i);
         expect(screen.getByRole('img', { name: 'Chain' })).toBeTruthy();
     });
 

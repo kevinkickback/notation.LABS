@@ -72,7 +72,6 @@
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  background: var(--muted-foreground);
 }
 
 .combo-connected-landing-edge {
@@ -88,6 +87,7 @@
 
 .combo-connected-tile[data-trailing="finish"]::after {
   width: var(--combo-edge-mark);
+  background: var(--muted-foreground);
   content: "";
 }
 
