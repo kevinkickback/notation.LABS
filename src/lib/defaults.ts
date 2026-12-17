@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   },
   displayMode: 'colored-text',
   iconStyle: 'round',
+  iconSeparatorStyle: 'inline',
   comboScale: 1,
   autoUpdate: true,
   confirmBeforeDelete: true,

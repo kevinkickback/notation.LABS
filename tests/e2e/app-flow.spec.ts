@@ -56,6 +56,64 @@ async function addCombo(
   await expect(page.locator('h3', { hasText: name }).first()).toBeVisible();
 }
 
+test('uses the selected notation mode in both add and edit combo previews', async ({ page }) => {
+  await navigateToComboView(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await settings.getByRole('tab', { name: 'Notation', exact: true }).click();
+  await settings.getByRole('radio', { name: /Visual Icons/ }).click();
+  await settings.getByRole('radio', { name: 'Connected', exact: true }).click();
+  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
+  const add = page.getByRole('dialog', { name: /add combo for/i });
+  await add.getByLabel('Combo Name').fill('Preview mode');
+  await add.getByRole('textbox', { name: 'Notation', exact: true }).fill('6L~5M+5H > 2L');
+  await expect(add.locator('.combo-connected-tile')).toHaveCount(2);
+  await add.getByRole('button', { name: 'Add Combo', exact: true }).click();
+
+  await page.getByRole('button', { name: /edit combo/i }).click();
+  const edit = page.getByRole('dialog', { name: /edit combo/i });
+  await expect(edit.locator('.combo-connected-tile')).toHaveCount(2);
+  await expect(edit.getByRole('img', { name: 'Chain', exact: true })).toBeVisible();
+});
+
+test('keeps every direction of a wide motion visible in the connected preview', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 650 });
+  await navigateToComboView(page);
+  await page.evaluate(async () => {
+    const path = '/src/lib/storage/indexedDbStorage.ts';
+    const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+    await indexedDbStorage.settings.update({
+      displayMode: 'visual-icons',
+      iconSeparatorStyle: 'connected',
+      motionIconStyle: 'arrows',
+    });
+  });
+
+  await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: /add combo for/i });
+  await editor.getByRole('textbox', { name: 'Notation', exact: true }).fill('1080H > j.H');
+  const tile = editor.locator('.combo-connected-tile').first();
+  const arrows = tile.locator('img');
+  await expect(arrows).toHaveCount(24);
+  const layout = await arrows.evaluateAll(images => {
+    const parent = images[0].closest('.combo-connected-tile');
+    if (!parent) throw new Error('Missing motion tile');
+    const tileBounds = parent.getBoundingClientRect();
+    const style = getComputedStyle(parent);
+    const left = tileBounds.left + Number.parseFloat(style.paddingLeft);
+    const right = tileBounds.right - Number.parseFloat(style.paddingRight);
+    const bounds = images.map(image => image.getBoundingClientRect());
+    return {
+      allWithinTile: bounds.every(box => box.width > 0 && box.left >= left - 1 && box.right <= right + 1),
+      rowCount: new Set(bounds.map(box => box.top)).size,
+    };
+  });
+  expect(layout.allWithinTile).toBe(true);
+  expect(layout.rowCount).toBeGreaterThan(1);
+});
+
 async function navigateToComboView(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /notation/i })).toBeVisible();
@@ -287,18 +345,53 @@ test.describe('Core E2E Flows', () => {
         await expect(page.getByRole('img', { name: label }).first()).toBeVisible();
       }
 
-      // Icons render optimistically; reload only after the preference is saved.
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+      await settings.getByRole('tab', { name: 'Notation', exact: true }).click();
+      await settings.getByRole('radio', { name: 'Connected', exact: true }).click();
+      await settings.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(page.locator('.combo-connected').getByRole('img', { name: 'Move boundary' }).first()).toBeVisible();
+
+      // Icons render optimistically; reload only after the preferences are saved.
       await expect.poll(() => page.evaluate(async () => {
         const path = '/src/lib/storage/indexedDbStorage.ts';
         const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
-        return (await indexedDbStorage.settings.get()).displayMode;
-      })).toBe('visual-icons');
+        const saved = await indexedDbStorage.settings.get();
+        return [saved.displayMode, saved.iconSeparatorStyle];
+      })).toEqual(['visual-icons', 'connected']);
       await page.reload();
       await page.locator('h3', { hasText: profileCase.game }).first().click();
       await page.locator('h3', { hasText: 'E2E Fighter' }).first().click();
       await expect(
         page.locator('h3', { hasText: profileCase.combo }).first(),
       ).toBeVisible();
+      await expect(page.locator('.combo-connected').getByRole('img', { name: 'Move boundary' }).first()).toBeVisible();
+      if (profileCase.profile === 'Tekken') {
+        const attack = page.getByRole('img', { name: 'Button 2, Right Punch' }).first();
+        await expect(attack).toHaveAttribute('width', '38');
+        await page.evaluate(async () => {
+          const path = '/src/lib/storage/indexedDbStorage.ts';
+          const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+          await indexedDbStorage.settings.update({ accentColor: '#35d07f' });
+        });
+        await expect(attack).toHaveAttribute('src', /%2335d07f/);
+        const colors = await attack.evaluate(async image => {
+          if (!(image instanceof HTMLImageElement)) throw new Error('Expected an SVG image');
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 72;
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Missing 2D context');
+          context.drawImage(image, 0, 0, 72, 72);
+          return {
+            active: Array.from(context.getImageData(51, 16, 1, 1).data),
+            inactive: Array.from(context.getImageData(22, 25, 1, 1).data),
+          };
+        });
+        expect(colors.active[1]).toBeGreaterThan(colors.active[0]);
+        expect(colors.active[1]).toBeGreaterThan(colors.active[2]);
+        expect(colors.inactive).toEqual([232, 232, 232, 255]);
+      }
       for (const label of profileCase.expectedIcons) {
         await expect(page.getByRole('img', { name: label }).first()).toBeVisible();
       }

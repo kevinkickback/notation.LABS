@@ -18,7 +18,8 @@ import type {
   UserSettings,
 } from '@/lib/types';
 
-const SAMPLE_COMBO = '5L > 2M > 236H';
+const SAMPLE_COMBO = '5L , 2M > 236H |> j.L';
+const separatorSample = parseComboNotation('L , M > H');
 
 const SCALE_LABELS: Record<number, string> = {
   0.75: 'Small',
@@ -93,12 +94,62 @@ export function NotationSettings() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardContent className="space-y-3">
+          <Label>Icon Separators</Label>
+          <p className="text-sm text-muted-foreground">
+            Choose inline symbols or connected tiles for Visual Icons. Connected
+            tiles follow the move boundaries of each game’s notation profile.
+          </p>
+          <RadioGroup
+            aria-label="Icon Separators"
+            value={settings.iconSeparatorStyle ?? 'inline'}
+            onValueChange={(value) =>
+              updateSetting(
+                'iconSeparatorStyle',
+                value === 'connected' ? 'connected' : 'inline',
+              )
+            }
+            className="flex flex-wrap gap-4"
+          >
+            {(['inline', 'connected'] as const).map((style) => (
+              <label
+                key={style}
+                htmlFor={`${iconStyleBaseId}-${style}`}
+                className="flex flex-1 basis-52 min-w-0 flex-col items-center gap-3 p-4 border border-border rounded-lg hover:bg-muted transition-colors cursor-pointer has-[button[data-state=checked]]:border-accent-text"
+              >
+                <RadioGroupItem
+                  value={style}
+                  id={`${iconStyleBaseId}-${style}`}
+                />
+                <div
+                  aria-hidden="true"
+                  className="flex flex-1 max-w-full items-center"
+                >
+                  <ComboDisplay
+                    tokens={separatorSample}
+                    mode="visual-icons"
+                    iconSeparatorStyle={style}
+                    scale={0.85}
+                    className="justify-center"
+                  />
+                </div>
+                <span className="text-sm font-medium">
+                  {style === 'inline' ? 'Inline' : 'Connected'}
+                </span>
+              </label>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
+
       {/* Button Style */}
       <Card>
         <CardContent className="space-y-3">
           <Label>Button Style</Label>
           <p className="text-sm text-muted-foreground">
-            Shape of attack-button icons.
+            Shape of labeled attack buttons. Tekken’s attack icons highlight the
+            active button in your accent color.
           </p>
           <RadioGroup
             aria-label="Button Style"

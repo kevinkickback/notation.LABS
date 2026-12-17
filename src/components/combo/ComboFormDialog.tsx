@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { useSettings } from '@/context/SettingsContext';
 import { useMediaRequest } from '@/hooks/useMediaRequest';
 import { useSubmission } from '@/hooks/useSubmission';
 import { createCombo, updateCombo } from '@/lib/application/comboCommands';
@@ -77,6 +78,7 @@ export function ComboFormDialog({
   editingCombo,
   allTags,
 }: ComboFormDialogProps) {
+  const { displayMode } = useSettings();
   const [draft, setDraft] = useState(() => createComboDraft());
   const {
     name,
@@ -350,7 +352,11 @@ export function ComboFormDialog({
                 {notation && (
                   <div className="rounded-lg bg-muted p-4">
                     <Label className="mb-2 block">Preview</Label>
-                    <ComboDisplay tokens={parsedNotationTokens} game={game} />
+                    <ComboDisplay
+                      tokens={parsedNotationTokens}
+                      game={game}
+                      mode={displayMode}
+                    />
                   </div>
                 )}
               </FormSection>

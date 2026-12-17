@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { readableColor } from '@/lib/colorContrast';
-import type { IconStyle } from '@/lib/types';
+import type { IconStyle, NotationProfile } from '@/lib/types';
+import { getTekkenButtonIcon } from './tekkenButtonIcons';
 
 interface ButtonIconProps {
   button: string;
@@ -9,6 +10,8 @@ interface ButtonIconProps {
   color?: string;
   className?: string;
   iconStyle?: IconStyle;
+  notationProfile?: NotationProfile;
+  accentColor?: string;
 }
 
 function resolveShape(
@@ -27,8 +30,26 @@ export function ButtonIcon({
   color = 'currentColor',
   className = '',
   iconStyle = 'hexagon',
+  notationProfile,
+  accentColor,
 }: ButtonIconProps) {
   const titleId = useId();
+  const image =
+    notationProfile === 'tekken'
+      ? getTekkenButtonIcon(button, accentColor)
+      : undefined;
+  if (image) {
+    const tekkenSize = Math.round(size * 1.25);
+    return (
+      <img
+        src={image}
+        alt={label ?? `Button ${button}`}
+        width={tekkenSize}
+        height={tekkenSize}
+        className={className}
+      />
+    );
+  }
 
   const svgProps = {
     width: size,
