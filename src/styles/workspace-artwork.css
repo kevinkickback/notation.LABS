@@ -1,0 +1,41 @@
+.workspace-artwork {
+  position: absolute;
+  inset: 0 28% auto 0;
+  height: max(0px, calc(100dvh - 10rem));
+  overflow: hidden;
+  opacity: 0.42;
+}
+
+.workspace-artwork::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--background) 86%, transparent) 5rem,
+      transparent 12rem
+    ),
+    linear-gradient(90deg, transparent 30%, var(--background) 100%),
+    linear-gradient(to top, var(--background), transparent 70%),
+    repeating-linear-gradient(153deg, transparent 0 5px, #15152524 5px 6px);
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-artwork-image {
+    animation: workspace-artwork-in 220ms ease-out both;
+  }
+}
+
+@keyframes workspace-artwork-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .workspace-artwork {
+    inset-inline-end: 0;
+    height: min(20rem, 60dvh);
+  }
+}

@@ -57,7 +57,7 @@ export function ComboViewToolbar({
           <FunnelIcon className="w-5 h-5" />
           <span className="text-xs leading-tight">Filter</span>
           {activeFilterCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] bg-primary text-primary-foreground rounded-full text-[10px] font-bold flex items-center justify-center leading-none px-0.5">
+            <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] bg-primary text-primary-foreground rounded-sm text-[10px] font-bold flex items-center justify-center leading-none px-0.5">
               {activeFilterCount}
             </span>
           )}

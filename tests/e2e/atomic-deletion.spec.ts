@@ -33,8 +33,7 @@ test('keeps records, videos, and notebook preferences after a failed bulk delete
     (window as unknown as { cascadePageIds: string[]; failDeletionPreferences: boolean }).cascadePageIds = [gameId, characterId];
     (window as unknown as { failDeletionPreferences: boolean }).failDeletionPreferences = true;
   });
-  await page.getByRole('button', { name: 'More options', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Select Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Select Games', exact: true }).click();
   await page.getByRole('button', { name: 'Select All', exact: true }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete 1 game?', exact: true });

@@ -1,18 +1,21 @@
 interface GameLibraryHeaderProps {
   gameCount: number;
+  visibleCount: number;
 }
 
-export function GameLibraryHeader({ gameCount }: GameLibraryHeaderProps) {
+export function GameLibraryHeader({
+  gameCount,
+  visibleCount,
+}: GameLibraryHeaderProps) {
+  const count =
+    visibleCount === gameCount ? gameCount : `${visibleCount} of ${gameCount}`;
   return (
-    <div className="min-w-0">
-      <h2 className="text-2xl sm:text-3xl font-bold mb-2 flex items-center gap-3 truncate">
+    <div className="mb-6 flex flex-col items-start gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+      <h2 className="text-[clamp(2.25rem,7.4vw,7rem)] font-black uppercase leading-[0.95] tracking-[-0.06em]">
         Game Library
-        <span className="inline-flex items-center justify-center rounded-full bg-primary/15 text-accent-text text-sm font-semibold px-2.5 py-0.5 tabular-nums">
-          {gameCount}
-        </span>
       </h2>
-      <p className="text-muted-foreground truncate">
-        Select a game to manage characters and combos
+      <p className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
+        {count} {gameCount === 1 ? 'game' : 'games'}
       </p>
     </div>
   );

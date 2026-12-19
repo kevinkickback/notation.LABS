@@ -128,6 +128,7 @@ function App() {
               </>
             }
             footer={<WorkspaceStatus />}
+            className={page && !page.gameId ? 'flex flex-col pb-3' : undefined}
             aria-busy={!pageIsCurrent}
             inert={!pageIsCurrent}
           >

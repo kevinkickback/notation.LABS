@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import defaultCharacterImage from '@/assets/images/defaultCharacter.jpg';
+import defaultGameImage from '@/assets/images/defaultGame.jpg';
 import { ButtonColorDialog } from '@/components/shared/ButtonColorDialog';
 import { DestructiveConfirmationDialog } from '@/components/shared/DestructiveConfirmationDialog';
 import {
@@ -7,6 +9,10 @@ import {
   NotebookWorkspace,
 } from '@/components/shared/EntityNotebook';
 import { SelectionToolbar } from '@/components/shared/SelectionToolbar';
+import {
+  useArtworkPreview,
+  WorkspaceArtwork,
+} from '@/components/shared/WorkspaceArtwork';
 import { useSettings } from '@/context/SettingsContext';
 import { useCardGrid } from '@/hooks/useCardGrid';
 import { useCharacterComboStatistics } from '@/hooks/useCharacterComboStatistics';
@@ -84,6 +90,9 @@ export function CharacterView({ game, characters }: CharacterViewProps) {
     comboCountByChar,
     lastModifiedByChar,
   );
+  const { preview, previewEvents } = useArtworkPreview(
+    filters.filteredAndSorted,
+  );
 
   const handleToggleFavorite = async (character: Character) => {
     try {
@@ -141,6 +150,17 @@ export function CharacterView({ game, characters }: CharacterViewProps) {
 
   return (
     <NotebookWorkspace>
+      <WorkspaceArtwork
+        src={
+          preview
+            ? preview.portraitImage || defaultCharacterImage
+            : game.logoImage || defaultGameImage
+        }
+        fit={preview ? preview.portraitFit : game.coverFit}
+        zoom={preview ? preview.portraitZoom : game.coverZoom}
+        focalX={preview ? preview.portraitPanX : game.coverPanX}
+        focalY={preview ? preview.portraitPanY : game.coverPanY}
+      />
       {characters.length === 0 ? (
         <CharacterViewEmptyState
           game={game}
@@ -194,6 +214,7 @@ export function CharacterView({ game, characters }: CharacterViewProps) {
       {characters.length > 0 && (
         <div
           ref={grid.ref}
+          {...previewEvents}
           className={
             viewMode.viewMode === 'list'
               ? 'flex flex-col gap-3'

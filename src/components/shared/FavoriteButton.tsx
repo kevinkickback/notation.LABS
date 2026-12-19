@@ -1,6 +1,7 @@
 import { StarIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import '@/styles/favorite-button.css';
 
 interface FavoriteButtonProps {
   entityName: string;
@@ -45,7 +46,12 @@ export function FavoriteButton({
         }
       }}
     >
-      <StarIcon className="w-4 h-4" weight={isFavorite ? 'fill' : 'regular'} />
+      <span className="favorite-star" aria-hidden="true">
+        <StarIcon className="size-4" weight={isFavorite ? 'fill' : 'regular'} />
+        {isFavorite && (
+          <StarIcon className="favorite-star-shine size-4" weight="fill" />
+        )}
+      </span>
     </Button>
   );
 }

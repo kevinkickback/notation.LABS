@@ -36,6 +36,7 @@ export function CharacterListCard({
 }: CharacterListCardProps) {
   return (
     <Card
+      data-artwork-entry={character.id}
       className={`group cursor-pointer hover:shadow-lg transition-all border-2 hover:border-accent-text overflow-hidden h-[72px] !py-0 !gap-0 ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
       onClick={onSelect}
     >

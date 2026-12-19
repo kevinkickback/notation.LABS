@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
+import defaultGameImage from '@/assets/images/defaultGame.jpg';
 import { DestructiveConfirmationDialog } from '@/components/shared/DestructiveConfirmationDialog';
 import { SelectionToolbar } from '@/components/shared/SelectionToolbar';
+import {
+  useArtworkPreview,
+  WorkspaceArtwork,
+} from '@/components/shared/WorkspaceArtwork';
 import { useSettings } from '@/context/SettingsContext';
 import { useCardGrid } from '@/hooks/useCardGrid';
 import { useGameDelete } from '@/hooks/useGameDelete';
@@ -96,6 +101,7 @@ export function GameLibrary({ games }: GameLibraryProps) {
     stats.comboCountByGame,
     stats.lastModifiedByGame,
   ]);
+  const { preview, previewEvents } = useArtworkPreview(filteredAndSorted);
 
   const handleToggleFavorite = async (game: Game) => {
     try {
@@ -178,53 +184,71 @@ export function GameLibrary({ games }: GameLibraryProps) {
     return { characterCount, comboCount };
   }, [selectedIds, stats.charCountByGame, stats.comboCountByGame]);
 
+  const controls = (
+    <section
+      aria-label="Game library controls"
+      className="sticky bottom-3 z-40 mt-auto w-full max-w-[47rem] self-center rounded-lg border border-border bg-card/75 p-2 shadow-xl backdrop-blur-xl sm:px-3"
+    >
+      {isSelecting ? (
+        <SelectionToolbar
+          selectedCount={selectedIds.size}
+          onSelectAll={() =>
+            setSelectedIds(new Set(filteredAndSorted.map((g) => g.id)))
+          }
+          onDeselectAll={() => setSelectedIds(new Set())}
+          onDelete={() => {
+            void handleBulkDelete();
+          }}
+          onCancel={() => {
+            setIsSelecting(false);
+            setSelectedIds(new Set());
+          }}
+        />
+      ) : (
+        <GameLibraryToolbar
+          filterSearch={filters.filterSearch}
+          onFilterSearchChange={filters.setFilterSearch}
+          sortBy={filters.sortBy}
+          onSortByChange={filters.setSortBy}
+          viewMode={viewMode.viewMode}
+          onViewModeChange={viewMode.setViewMode}
+          cardLayout={grid.layout}
+          onCardSizeChange={viewMode.handleCardSizeChange}
+          onToggleSelect={() => setIsSelecting(true)}
+          onAddGame={() => operations.openAddDialog()}
+        />
+      )}
+    </section>
+  );
+
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
+      {preview && (
+        <WorkspaceArtwork
+          src={preview.logoImage || defaultGameImage}
+          fit={preview.coverFit}
+          zoom={preview.coverZoom}
+          focalX={preview.coverPanX}
+          focalY={preview.coverPanY}
+        />
+      )}
       {games.length === 0 ? (
         <GameLibraryEmptyState onAddGame={operations.openAddDialog} />
       ) : (
         <>
-          {/* Header + Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-8 min-w-0">
-            <GameLibraryHeader gameCount={games.length} />
-            {isSelecting ? (
-              <SelectionToolbar
-                selectedCount={selectedIds.size}
-                onSelectAll={() =>
-                  setSelectedIds(new Set(filteredAndSorted.map((g) => g.id)))
-                }
-                onDeselectAll={() => setSelectedIds(new Set())}
-                onDelete={() => {
-                  void handleBulkDelete();
-                }}
-                onCancel={() => {
-                  setIsSelecting(false);
-                  setSelectedIds(new Set());
-                }}
-              />
-            ) : (
-              <GameLibraryToolbar
-                filterSearch={filters.filterSearch}
-                onFilterSearchChange={filters.setFilterSearch}
-                sortBy={filters.sortBy}
-                onSortByChange={filters.setSortBy}
-                viewMode={viewMode.viewMode}
-                onViewModeChange={viewMode.setViewMode}
-                cardLayout={grid.layout}
-                onCardSizeChange={viewMode.handleCardSizeChange}
-                onToggleSelect={() => setIsSelecting(true)}
-                onAddGame={() => operations.openAddDialog()}
-              />
-            )}
-          </div>
+          <GameLibraryHeader
+            gameCount={games.length}
+            visibleCount={filteredAndSorted.length}
+          />
 
           {/* Games Grid/List */}
           <div
             ref={grid.ref}
+            {...previewEvents}
             className={
               viewMode.viewMode === 'list'
-                ? 'flex flex-col gap-3'
-                : 'grid items-start gap-4'
+                ? 'mb-4 flex flex-col gap-3'
+                : 'mb-4 grid items-start gap-4'
             }
             style={
               viewMode.viewMode === 'grid'
@@ -268,6 +292,7 @@ export function GameLibrary({ games }: GameLibraryProps) {
               ),
             )}
           </div>
+          {controls}
         </>
       )}
 

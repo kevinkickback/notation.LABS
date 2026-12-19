@@ -37,6 +37,7 @@ export function CharacterGridCard({
 }: CharacterGridCardProps) {
   return (
     <Card
+      data-artwork-entry={character.id}
       className={`group cursor-pointer hover:shadow-lg transition-all border-2 hover:border-accent-text overflow-hidden relative !py-0 !gap-0 hover:scale-[1.03] ${orientation === 'portrait' ? 'aspect-[3/4]' : 'aspect-[4/3]'} ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
       onClick={onSelect}
     >

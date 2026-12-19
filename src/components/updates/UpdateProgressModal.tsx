@@ -119,9 +119,9 @@ export function UpdateProgressModal({
         {phase === 'downloading' && (
           <div className="space-y-3">
             {/* Progress bar */}
-            <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
+            <div className="w-full bg-muted rounded-sm h-2.5 overflow-hidden">
               <div
-                className="bg-accent-text h-full rounded-full transition-all duration-300"
+                className="bg-accent-text h-full rounded-sm transition-all duration-300"
                 style={{ width: `${Math.min(percentage, 100)}%` }}
               />
             </div>

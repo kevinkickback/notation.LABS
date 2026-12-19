@@ -39,6 +39,7 @@ export function GameListCard({
 }: GameListCardProps) {
   return (
     <Card
+      data-artwork-entry={game.id}
       className={`group cursor-pointer hover:shadow-lg transition-shadow border-2 hover:border-accent-text overflow-hidden h-[72px] !py-0 !gap-0 ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
       onClick={() => onSelect(game.id)}
     >

@@ -12,6 +12,13 @@ import { DEFAULT_SETTINGS } from '@/lib/defaults';
 
 const timestamps = { createdAt: 1, updatedAt: 1 };
 
+it('accepts older settings and preserves a disabled artwork background in imports', () => {
+  const { showArtworkBackground: _artwork, ...legacy } = DEFAULT_SETTINGS;
+  expect(settingsSchema.safeParse(legacy).success).toBe(true);
+  expect(settingsSchema.parse({ ...legacy, showArtworkBackground: false }).showArtworkBackground).toBe(false);
+  expect(settingsSchema.safeParse({ ...legacy, showArtworkBackground: 'off' }).success).toBe(false);
+});
+
 describe('notebook preference validation', () => {
   it('keeps older settings compatible and accepts either docking choice', () => {
     const { notebookDocked: _dock, notebookDockWidth: _width, ...legacy } = DEFAULT_SETTINGS;

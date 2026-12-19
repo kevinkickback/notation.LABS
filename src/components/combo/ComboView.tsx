@@ -14,6 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import defaultCharacterImage from '@/assets/images/defaultCharacter.jpg';
 import { ComboFilters } from '@/components/combo/ComboFilters';
 import { ComboFormDialog } from '@/components/combo/ComboFormDialog';
 import { ComboSelectionToolbar } from '@/components/combo/ComboSelectionToolbar';
@@ -30,6 +31,7 @@ import {
   NotebookTriggerSlot,
   NotebookWorkspace,
 } from '@/components/shared/EntityNotebook';
+import { WorkspaceArtwork } from '@/components/shared/WorkspaceArtwork';
 import { useSettings, useSettingsActions } from '@/context/SettingsContext';
 import { useComboDelete } from '@/hooks/useComboDelete';
 import { useComboFilters } from '@/hooks/useComboFilters';
@@ -132,6 +134,13 @@ export function ComboView({ game, character, combos }: ComboViewProps) {
 
   return (
     <NotebookWorkspace>
+      <WorkspaceArtwork
+        src={character.portraitImage || defaultCharacterImage}
+        fit={character.portraitFit}
+        zoom={character.portraitZoom}
+        focalX={character.portraitPanX}
+        focalY={character.portraitPanY}
+      />
       {combos.length === 0 ? (
         <ComboViewEmptyState
           game={game}

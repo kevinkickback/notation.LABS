@@ -5,7 +5,7 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -27,6 +27,7 @@ import type { FontFamily } from '@/lib/types';
 
 export function GeneralSettings() {
   const settings = useSettings();
+  const artworkBackgroundId = useId();
   const accent = useMemo(
     () => getAccentAppearance(settings.accentColor),
     [settings.accentColor],
@@ -217,6 +218,25 @@ export function GeneralSettings() {
                 <SelectItem value="light">Light</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <Label htmlFor={artworkBackgroundId}>Artwork Background</Label>
+              <p
+                id={`${artworkBackgroundId}-description`}
+                className="text-sm text-muted-foreground"
+              >
+                Show game and character artwork behind library pages.
+              </p>
+            </div>
+            <Switch
+              id={artworkBackgroundId}
+              aria-describedby={`${artworkBackgroundId}-description`}
+              checked={settings.showArtworkBackground ?? true}
+              onCheckedChange={(checked) => {
+                void setSetting('showArtworkBackground', checked);
+              }}
+            />
           </div>
           <div className="flex items-center justify-between">
             <div>

@@ -49,6 +49,7 @@ export function getFontFamilyCSS(fontFamily: FontFamily): string {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   colorTheme: 'dark',
+  showArtworkBackground: true,
   fontFamily: 'system-ui',
   notationColors: {
     // #bdceef = oklch(0.85 0.05 265), #6c727e = oklch(0.55 0.02 265)

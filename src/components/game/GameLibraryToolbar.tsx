@@ -1,7 +1,6 @@
 import {
   CaretDownIcon,
   CheckSquareIcon,
-  DotsThreeIcon,
   ListIcon,
   MagnifyingGlassIcon,
   PlusIcon,
@@ -55,15 +54,17 @@ export function GameLibraryToolbar({
   const isSortActive = sortBy !== 'name-asc';
 
   return (
-    <div className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+    <div className="grid w-full grid-cols-[repeat(3,minmax(0,1fr))_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_repeat(4,auto)] sm:gap-2">
       {/* Search */}
-      <div className="relative flex items-center">
+      <div className="relative col-span-full flex min-w-0 items-center sm:col-span-1">
         <MagnifyingGlassIcon className="absolute left-2.5 w-4 h-4 text-muted-foreground pointer-events-none" />
         <Input
           placeholder="Search games..."
+          type="search"
+          aria-label="Search games"
           value={filterSearch}
           onChange={(e) => onFilterSearchChange(e.target.value)}
-          className="pl-8 w-48 h-9"
+          className="h-9 w-full pl-8"
         />
       </div>
 
@@ -72,7 +73,7 @@ export function GameLibraryToolbar({
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className={`relative flex items-center gap-1 bg-muted h-9 px-3 ${isSortActive ? 'text-accent-text' : ''}`}
+            className={`relative flex min-w-0 items-center gap-1 bg-muted h-9 px-2 sm:px-3 ${isSortActive ? 'text-accent-text' : ''}`}
           >
             <span className="text-xs">Sort</span>
             <CaretDownIcon className="w-3.5 h-3.5 opacity-60" />
@@ -81,7 +82,7 @@ export function GameLibraryToolbar({
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" side="top">
           {(Object.entries(SORT_LABELS) as [GameSort, string][]).map(
             ([value, label]) => (
               <DropdownMenuItem
@@ -102,13 +103,13 @@ export function GameLibraryToolbar({
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="flex items-center gap-1 bg-muted h-9 px-3"
+            className="flex min-w-0 items-center gap-1 bg-muted h-9 px-2 sm:px-3"
           >
             <span className="text-xs">View</span>
             <CaretDownIcon className="w-3.5 h-3.5 opacity-60" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-52 p-3" align="start">
+        <DropdownMenuContent className="w-52 p-3" align="start" side="top">
           <div className="space-y-3">
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-1.5">
@@ -148,30 +149,18 @@ export function GameLibraryToolbar({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Overflow */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            className="bg-muted h-9 px-2.5"
-            aria-label="More options"
-          >
-            <DotsThreeIcon className="w-5 h-5" weight="bold" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onClick={onToggleSelect}
-            className="flex items-center gap-2"
-          >
-            <CheckSquareIcon className="w-4 h-4" />
-            Select Games
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button
+        variant="ghost"
+        className="h-9 min-w-0 gap-1 bg-muted px-2 text-xs sm:px-3"
+        aria-label="Select Games"
+        onClick={onToggleSelect}
+      >
+        <CheckSquareIcon className="hidden size-4 sm:block" />
+        Select
+      </Button>
 
       {/* Primary action */}
-      <Button onClick={onAddGame} className="gap-2">
+      <Button onClick={onAddGame} className="gap-1 px-2.5 sm:gap-2 sm:px-3">
         <PlusIcon weight="bold" />
         Add Game
       </Button>

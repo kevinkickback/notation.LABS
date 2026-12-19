@@ -302,17 +302,26 @@ test.describe('Core E2E Flows', () => {
     await expect(gameNames).toHaveText(['Alpha Fighter', 'Zulu Fighter']);
 
     await page.locator('h3', { hasText: 'Zulu Fighter' }).first().hover();
-    await page
-      .getByRole('button', { name: 'Add to favorites: Zulu Fighter' })
-      .click();
+    const inactive = page.getByRole('button', { name: 'Add to favorites: Zulu Fighter' });
+    await expect(inactive.locator('.favorite-star-shine')).toHaveCount(0);
+    await inactive.click();
     await expect(gameNames).toHaveText(['Zulu Fighter', 'Alpha Fighter']);
+    await expect.poll(() => page.evaluate(async () => {
+      const path = '/src/lib/storage/indexedDbStorage.ts';
+      const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+      return (await indexedDbStorage.games.getAll()).find(game => game.name === 'Zulu Fighter')?.favorite;
+    })).toBe(true);
 
     await page.reload();
-    await expect(
-      page.getByRole('button', { name: 'Remove from favorites: Zulu Fighter' }),
-    ).toBeVisible();
+    const favorite = page.getByRole('button', { name: 'Remove from favorites: Zulu Fighter' });
+    await expect(favorite).toBeVisible();
     await expect(gameNames).toHaveText(['Zulu Fighter', 'Alpha Fighter']);
-
+    const shine = favorite.locator('.favorite-star-shine');
+    await expect(shine).toHaveCSS('animation-name', 'favorite-star-shine');
+    await expect(shine).toHaveCSS('animation-duration', '6s');
+    await expect(shine).toHaveCSS('animation-iteration-count', 'infinite');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(shine).toHaveCSS('animation-name', 'none');
   });
 
   test('marks selected combos as outdated', async ({ page }) => {
