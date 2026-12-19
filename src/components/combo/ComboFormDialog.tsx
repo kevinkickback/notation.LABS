@@ -354,7 +354,9 @@ export function ComboFormDialog({
                     <Label className="mb-2 block">Preview</Label>
                     <section
                       aria-label="Combo preview"
-                      className="max-h-[min(22rem,35dvh)] overflow-auto"
+                      // biome-ignore lint/a11y/noNoninteractiveTabindex: This scroll region needs keyboard access.
+                      tabIndex={0}
+                      className="max-h-[min(22rem,35dvh)] overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <ComboDisplay
                         tokens={parsedNotationTokens}

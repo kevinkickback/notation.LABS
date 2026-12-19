@@ -112,6 +112,7 @@ test('scrolls long combo previews without spreading out the editor fields', asyn
     expect(Math.abs(spacing - compactSpacing[index])).toBeLessThanOrEqual(1);
   }
   await expect(description).toBeInViewport();
+  await expect(preview).toHaveAttribute('tabindex', '0');
   await notation.press('Tab');
   await expect(preview).toBeFocused();
   await preview.press('End');
