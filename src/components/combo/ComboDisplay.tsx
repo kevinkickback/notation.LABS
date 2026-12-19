@@ -49,7 +49,7 @@ const INLINE_SEPARATOR_PATHS = {
   landing: { width: 25, path: 'M5 9v14m7-14 8 7-8 7' },
 };
 
-const CONNECTED_INLINE_OPERATORS = new Set(['~', '+', 'or', '/', '_']);
+const CONNECTED_INLINE_OPERATORS = new Set(['~', '+', 'or', '/', '_', 'xx']);
 const TEKKEN_INLINE_OPERATORS = new Set(['<', ':', '#', '.']);
 const MOVE_BOUNDARY_CONNECTOR = {
   kind: 'chain',

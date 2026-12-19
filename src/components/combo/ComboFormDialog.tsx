@@ -332,7 +332,7 @@ export function ComboFormDialog({
                     onChange={(e) => updateDraft({ notation: e.target.value })}
                     placeholder="5L > 5L > 236H > 623M"
                     rows={3}
-                    className="font-mono"
+                    className="font-mono [font-variant-ligatures:none]"
                   />
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-muted-foreground">
@@ -352,11 +352,18 @@ export function ComboFormDialog({
                 {notation && (
                   <div className="rounded-lg bg-muted p-4">
                     <Label className="mb-2 block">Preview</Label>
-                    <ComboDisplay
-                      tokens={parsedNotationTokens}
-                      game={game}
-                      mode={displayMode}
-                    />
+                    <section
+                      aria-label="Combo preview"
+                      // biome-ignore lint/a11y/noNoninteractiveTabindex: This scroll region needs keyboard access.
+                      tabIndex={0}
+                      className="max-h-[min(22rem,35dvh)] overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <ComboDisplay
+                        tokens={parsedNotationTokens}
+                        game={game}
+                        mode={displayMode}
+                      />
+                    </section>
                   </div>
                 )}
               </FormSection>

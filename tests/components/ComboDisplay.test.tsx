@@ -158,12 +158,12 @@ describe('ComboDisplay', () => {
         });
     }
 
-    it.each(['or', 'OR', '/', '_'])('keeps tilde, plus and %s inside one connected input tile', (alternative) => {
+    it.each(['or', 'OR', '/', '_', 'xx', 'XX'])('keeps tilde, plus and %s inside one connected input tile', (alternative) => {
         const tokens = parseComboNotation(`6K~5P+5H ${alternative} 5P > 2K`, ['K', 'P', 'H']);
         const { container } = render(<ComboDisplay tokens={tokens} mode="visual-icons" iconSeparatorStyle="connected" />);
         const tiles = container.querySelectorAll('.combo-connected-tile');
         expect(tiles).toHaveLength(2);
-        expect(tiles[0].textContent).toMatch(/K.*~.*P.*\+.*H.*(?:or|\/|_).*P/i);
+        expect(tiles[0].textContent).toMatch(/K.*~.*P.*\+.*H.*(?:or|\/|_|xx).*P/i);
         expect(screen.getByRole('img', { name: 'Chain' })).toBeTruthy();
     });
 

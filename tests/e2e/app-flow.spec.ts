@@ -68,14 +68,62 @@ test('uses the selected notation mode in both add and edit combo previews', asyn
   await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
   const add = page.getByRole('dialog', { name: /add combo for/i });
   await add.getByLabel('Combo Name').fill('Preview mode');
-  await add.getByRole('textbox', { name: 'Notation', exact: true }).fill('6L~5M+5H > 2L');
-  await expect(add.locator('.combo-connected-tile')).toHaveCount(2);
+  const notation = '6L~5M+5H > 2L |> 5M';
+  const addNotation = add.getByRole('textbox', { name: 'Notation', exact: true });
+  await addNotation.fill(notation);
+  await expect(addNotation).toHaveCSS('font-variant-ligatures', 'none');
+  await expect(add.locator('.combo-connected-tile')).toHaveCount(3);
   await add.getByRole('button', { name: 'Add Combo', exact: true }).click();
 
   await page.getByRole('button', { name: /edit combo/i }).click();
   const edit = page.getByRole('dialog', { name: /edit combo/i });
-  await expect(edit.locator('.combo-connected-tile')).toHaveCount(2);
+  const editNotation = edit.getByRole('textbox', { name: 'Notation', exact: true });
+  await expect(editNotation).toHaveValue(notation);
+  await expect(editNotation).toHaveCSS('font-variant-ligatures', 'none');
+  await expect(edit.locator('.combo-connected-tile')).toHaveCount(3);
   await expect(edit.getByRole('img', { name: 'Chain', exact: true })).toBeVisible();
+  await expect(edit.getByRole('img', { name: 'Landing', exact: true })).toBeVisible();
+});
+
+test('scrolls long combo previews without spreading out the editor fields', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await navigateToComboView(page);
+  await addCombo(page, 'Long route', '5L > 2M');
+  await page.getByTitle('Icons').click();
+  await page.getByRole('button', { name: 'Edit combo', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: /edit combo for/i });
+  const notation = editor.getByRole('textbox', { name: 'Notation', exact: true });
+  const preview = editor.getByRole('region', { name: 'Combo preview' });
+  const video = editor.getByText('Video Demo', { exact: true });
+  const description = editor.getByRole('textbox', { name: 'Description', exact: true });
+  const measureFields = async () => {
+    const body = await editor.locator('[data-slot="dialog-body"]').boundingBox();
+    const videoBox = await video.boundingBox();
+    const descriptionBox = await description.boundingBox();
+    if (!body || !videoBox || !descriptionBox) throw new Error('Missing editor fields');
+    return [videoBox.y - body.y, descriptionBox.y - videoBox.y];
+  };
+  const compactSpacing = await measureFields();
+  await notation.fill(Array.from({ length: 40 }, () => '5L > 236H').join(' > '));
+  await expect.poll(() => preview.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(100);
+  const expandedSpacing = await measureFields();
+  for (const [index, spacing] of expandedSpacing.entries()) {
+    expect(Math.abs(spacing - compactSpacing[index])).toBeLessThanOrEqual(1);
+  }
+  await expect(description).toBeInViewport();
+  await expect(preview).toHaveAttribute('tabindex', '0');
+  await notation.press('Tab');
+  await expect(preview).toBeFocused();
+  await preview.press('End');
+  await expect.poll(() => preview.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(editor.getByRole('button', { name: 'Update Combo', exact: true })).toBeInViewport();
+
+  await page.setViewportSize({ width: 375, height: 650 });
+  await expect.poll(() => preview.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(100);
+  await description.fill('Still editable on a narrow window');
+  await expect(description).toHaveValue('Still editable on a narrow window');
+  await expect(editor.getByRole('button', { name: 'Update Combo', exact: true })).toBeInViewport();
 });
 
 test('keeps every direction of a wide motion visible in the connected preview', async ({ page }) => {
@@ -366,6 +414,11 @@ test.describe('Core E2E Flows', () => {
         page.locator('h3', { hasText: profileCase.combo }).first(),
       ).toBeVisible();
       await expect(page.locator('.combo-connected').getByRole('img', { name: 'Move boundary' }).first()).toBeVisible();
+      if (profileCase.profile === 'NRS') {
+        const cancelTile = page.locator('.combo-connected-tile').filter({ hasText: 'xx' });
+        await expect(cancelTile.getByRole('img', { name: 'Button 1, Attack 1', exact: true })).toBeVisible();
+        await expect(cancelTile.getByRole('img', { name: 'MB, Meter Burn', exact: true })).toBeVisible();
+      }
       if (profileCase.profile === 'Tekken') {
         const attack = page.getByRole('img', { name: 'Button 2, Right Punch' }).first();
         await expect(attack).toHaveAttribute('width', '38');
