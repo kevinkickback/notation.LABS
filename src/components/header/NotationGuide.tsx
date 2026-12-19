@@ -164,7 +164,7 @@ export function NotationGuide({
                       onChange={(event) =>
                         setPreviewNotation(event.target.value)
                       }
-                      className="font-mono min-h-24 resize-y"
+                      className="font-mono min-h-24 resize-y [font-variant-ligatures:none]"
                     />
                   </div>
                   <div aria-live="polite" aria-atomic="true">

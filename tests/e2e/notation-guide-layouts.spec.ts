@@ -26,13 +26,15 @@ test('keeps the live preview in place while scrolling the Study reference', asyn
 
   const initialBox = await preview.boundingBox();
   const input = guide.getByRole('textbox', { name: 'Notation', exact: true });
-  await input.fill('5L > 5M xx 236H');
+  await input.fill('5L > 5M xx 236H |> j.L');
+  await expect(input).toHaveCSS('font-variant-ligatures', 'none');
+  await expect(preview.getByRole('img', { name: 'Landing', exact: true })).toBeVisible();
   const initialOutput = await preview.locator('[aria-live="polite"]').textContent();
   await reference.focus();
   await page.keyboard.press('End');
   await expect.poll(() => reference.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await expect(reference.getByRole('button', { name: /^Try / }).last()).toBeInViewport();
-  await expect(input).toHaveValue('5L > 5M xx 236H');
+  await expect(input).toHaveValue('5L > 5M xx 236H |> j.L');
   expect(await preview.locator('[aria-live="polite"]').textContent()).toBe(initialOutput);
   expect(await preview.boundingBox()).toEqual(initialBox);
   await page.keyboard.press('Home');

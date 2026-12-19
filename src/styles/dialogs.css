@@ -138,6 +138,10 @@
   gap: 18px;
   min-width: 0;
 }
+.combo-form-dialog .dialog-editor-grid {
+  /* Let the final row absorb extra height from the spanning preview column. */
+  grid-template-rows: auto auto 1fr;
+}
 .combo-form-dialog .dialog-section:first-child {
   grid-column: 1;
   grid-row: 1 / span 3;
