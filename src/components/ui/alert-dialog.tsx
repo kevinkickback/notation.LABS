@@ -1,5 +1,5 @@
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useRef } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -43,8 +43,11 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const openerRef = useRef<HTMLElement | null>(null);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -55,6 +58,29 @@ function AlertDialogContent({
           className,
         )}
         {...props}
+        onOpenAutoFocus={(event) => {
+          openerRef.current =
+            document.activeElement instanceof HTMLElement &&
+            document.activeElement !== document.body
+              ? document.activeElement
+              : null;
+          onOpenAutoFocus?.(event);
+          if (event.defaultPrevented || !(event.target instanceof HTMLElement))
+            return;
+          const title = event.target.querySelector<HTMLElement>(
+            '[data-slot="alert-dialog-title"]',
+          );
+          if (!title) return;
+          event.preventDefault();
+          title.focus({ preventScroll: true });
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (!event.defaultPrevented && openerRef.current?.isConnected) {
+            event.preventDefault();
+            openerRef.current.focus();
+          }
+        }}
       />
     </AlertDialogPortal>
   );
@@ -85,13 +111,30 @@ function AlertDialogFooter({ className, ...props }: ComponentProps<'div'>) {
 
 function AlertDialogTitle({
   className,
+  onKeyDown,
   ...props
 }: ComponentProps<typeof AlertDialogPrimitive.Title>) {
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn('text-lg font-semibold', className)}
+      tabIndex={-1}
+      className={cn('text-lg font-semibold outline-none', className)}
       {...props}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented || event.key !== 'Tab' || !event.shiftKey)
+          return;
+        // Enter the tab loop on the safe action in either direction.
+        const cancel = event.currentTarget
+          .closest('[data-slot="alert-dialog-content"]')
+          ?.querySelector<HTMLButtonElement>(
+            '[data-slot="alert-dialog-cancel"]:enabled',
+          );
+        if (!cancel) return;
+        event.preventDefault();
+        event.stopPropagation();
+        cancel.focus();
+      }}
     />
   );
 }
@@ -127,6 +170,7 @@ function AlertDialogCancel({
 }: ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
   return (
     <AlertDialogPrimitive.Cancel
+      data-slot="alert-dialog-cancel"
       className={cn(buttonVariants({ variant: 'outline' }), className)}
       {...props}
     />

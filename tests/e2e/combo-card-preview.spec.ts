@@ -33,6 +33,7 @@ test('keeps preview controls temporary without opening or changing the applicati
   await expect(card.getByRole('img').first()).toBeVisible();
   await card.getByRole('button', { name: 'Edit combo', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Edit sample combo', exact: true });
+  await expect(editor.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
   await editor.getByLabel('Damage', { exact: true }).fill('1234');
   await editor.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(card).toContainText('1234');
@@ -56,10 +57,13 @@ test('keeps preview controls temporary without opening or changing the applicati
     });
   });
   await card.getByRole('button', { name: 'Watch Demo', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Midscreen staple — Demo', exact: true });
+  await expect(picker.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
   await page.getByLabel('Sample demo video', { exact: true }).setInputFiles({ name: 'sample.webm', mimeType: 'video/webm', buffer: Buffer.from(videoBytes) });
   const player = page.getByRole('dialog', { name: 'Midscreen staple — Demo', exact: true });
-  await player.getByRole('button', { name: 'XL', exact: true }).click();
-  await expect(player).toHaveClass(/sm:max-w-6xl/);
+  const size = player.getByRole('button', { name: 'XL', exact: true });
+  await size.click();
+  await expect(size).toHaveAttribute('aria-pressed', 'true');
   await player.getByRole('button', { name: 'Close', exact: true }).click();
   expect(await page.locator('html').getAttribute('data-database-opens')).toBeNull();
   expect(errors).toEqual([]);

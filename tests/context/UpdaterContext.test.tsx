@@ -168,11 +168,18 @@ describe('UpdaterProvider', () => {
     await mountFooter();
     emit(updateSnapshot({ status: 'error', update: available, error: 'Old network error' }, 1, 1));
     fireEvent.click(screen.getByRole('button', { name: 'Update v2.0.0 available' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Install Now' }));
-    expect(screen.getByText('Downloading v2.0.0...')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Download Update' }));
+    expect(screen.getByRole('button', { name: 'Starting update download…' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Update Failed')).toBeNull();
     emit(updateSnapshot({ status: 'downloading', update: available, progress: { percentage: 20, bytesPerSecond: 10, transferred: 20, total: 100 } }, 2, 1));
+    const downloadStatus = screen.getByRole('button', { name: 'Downloading update · 20%' });
+    fireEvent.click(downloadStatus);
     expect(screen.getByText('20%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue working' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(downloadStatus).toBeTruthy();
+    expect(window.electronAPI.cancelUpdate).not.toHaveBeenCalled();
     await act(async () => resolveDownload({ success: true, data: null, error: null }));
   });
 
@@ -186,11 +193,12 @@ describe('UpdaterProvider', () => {
     await waitFor(() => expect(listener).not.toBeNull());
     emit(updateSnapshot({ status: 'available', update: available }, 1, 1));
     fireEvent.click(screen.getByRole('button', { name: 'Show update' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Install Now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Update' }));
     await waitFor(() => expect(window.electronAPI.downloadUpdate).toHaveBeenCalledOnce());
     emit(updateSnapshot({ status: 'error', update: available, error: 'Download error' }, 2, 1));
+    fireEvent.click(screen.getByRole('button', { name: 'Show update' }));
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(screen.getByText('Downloading v2.0.0...')).toBeTruthy();
+    expect(await screen.findByText('Downloading v2.0.0...')).toBeTruthy();
     await act(async () => rejectDownload(failure));
     expect(screen.getByText('Update Failed')).toBeTruthy();
     expect(reportErrorMock).toHaveBeenCalledWith('UpdaterProvider.downloadUpdate', failure);
@@ -201,12 +209,17 @@ describe('UpdaterProvider', () => {
     const view = await mountFooter();
     emit(updateSnapshot({ status: 'available', update: available }, 1));
     fireEvent.click(screen.getByRole('button', { name: 'Update v2.0.0 available' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Install Now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Update' }));
     emit(updateSnapshot({ status: 'downloaded', update: updateDetails({ status: 'downloaded' }) }, 3));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Update ready to install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
     expect(screen.queryByText('Update Ready')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Update ready to install' }));
     expect(screen.getByText('Update Ready')).toBeTruthy();
+    expect(window.electronAPI.installUpdate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Restart and install' }));
+    await waitFor(() => expect(window.electronAPI.installUpdate).toHaveBeenCalledOnce());
     view.unmount();
   });
 

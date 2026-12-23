@@ -1,6 +1,4 @@
-import { ArrowSquareOutIcon, CircleNotchIcon } from '@phosphor-icons/react';
-import Markdown from 'react-markdown';
-
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -10,7 +8,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ReleaseNotes } from '@/components/updates/ReleaseNotes';
+import type { ReleaseHistoryEntry } from '@/lib/updater/releaseHistory';
 
 interface ChangelogModalProps {
   open: boolean;
@@ -18,6 +24,7 @@ interface ChangelogModalProps {
   version: string;
   changelog: string | null;
   loading?: boolean;
+  releases?: ReleaseHistoryEntry[];
   onInstall?: () => void;
   installLabel?: string;
 }
@@ -28,82 +35,81 @@ export function ChangelogModal({
   version,
   changelog,
   loading = false,
+  releases,
   onInstall,
   installLabel = 'Install Now',
 }: ChangelogModalProps) {
+  const [selectedVersion, setSelectedVersion] = useState<string>();
+  const selectedRelease =
+    releases?.find(({ version }) => version === selectedVersion) ??
+    releases?.[0];
+  const viewedVersion = selectedRelease?.version ?? version;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[605px]">
+      <DialogContent
+        className="flex max-w-[605px] flex-col overflow-hidden"
+        hideCloseButton
+        initialFocus="title"
+        onOpenAutoFocus={() => setSelectedVersion(undefined)}
+      >
         <DialogHeader>
-          <DialogTitle>
-            {onInstall
-              ? `Update Available — v${version}`
-              : `Changelog — v${version}`}
-          </DialogTitle>
+          <div className="flex items-start gap-3">
+            <DialogTitle accented className="min-w-0 flex-1 wrap-anywhere">
+              {onInstall
+                ? `Update Available — v${version}`
+                : `Changelog — v${viewedVersion}`}
+            </DialogTitle>
+            {releases && releases.length > 1 && (
+              <Select value={viewedVersion} onValueChange={setSelectedVersion}>
+                <SelectTrigger
+                  aria-label="Release version"
+                  size="sm"
+                  className="max-w-[55%] shrink-0"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {releases.map((release) => (
+                    <SelectItem key={release.version} value={release.version}>
+                      {version === release.version
+                        ? `v${release.version} (Current)`
+                        : `v${release.version}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
           <DialogDescription>
             {onInstall
-              ? 'A new version is ready to install. Review the changes below.'
-              : 'Changes included in this version.'}
+              ? 'Review the release notes before updating.'
+              : 'Browse release notes by version.'}
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-64 rounded-md border p-4">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <CircleNotchIcon className="w-6 h-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : changelog ? (
-            <div className="prose prose-sm dark:prose-invert max-w-none text-sm [&_h1]:text-base [&_h1]:font-bold [&_h1]:mt-3 [&_h1]:mb-2 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:mt-4 [&_h2]:mb-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_p]:text-muted-foreground [&_p]:my-1 [&_li]:text-muted-foreground [&_ul]:my-1 [&_ol]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:text-foreground [&_code]:text-xs [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded">
-              <Markdown
-                allowedElements={[
-                  'p',
-                  'ul',
-                  'ol',
-                  'li',
-                  'h1',
-                  'h2',
-                  'h3',
-                  'strong',
-                  'em',
-                  'code',
-                  'a',
-                  'br',
-                  'blockquote',
-                  'pre',
-                ]}
-                unwrapDisallowed
-              >
-                {changelog}
-              </Markdown>
-            </div>
-          ) : (
-            <div className="text-sm text-muted-foreground space-y-2">
-              <p>No changelog available for this release.</p>
-              <a
-                href={`https://github.com/kevinkickback/notation.LABS/releases/tag/v${version}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-accent-text hover:underline"
-              >
-                View release on GitHub <ArrowSquareOutIcon size={14} />
-              </a>
-            </div>
-          )}
-        </ScrollArea>
+        <section
+          key={viewedVersion}
+          aria-label="Release notes"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users can scroll long release notes.
+          tabIndex={0}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-md px-1 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ReleaseNotes
+            version={viewedVersion}
+            changelog={selectedRelease?.notes ?? changelog}
+            loading={loading}
+          />
+        </section>
 
         <DialogFooter>
-          {onInstall ? (
-            <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
-                Skip
-              </Button>
-              <Button onClick={onInstall}>{installLabel}</Button>
-            </>
-          ) : (
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-          )}
+          <Button
+            data-dialog-dismiss
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            {onInstall ? 'Cancel' : 'Close'}
+          </Button>
+          {onInstall && <Button onClick={onInstall}>{installLabel}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Header } from '@/components/header/Header';
 import { indexedDbStorage } from '@/lib/storage/indexedDbStorage';
@@ -10,10 +10,6 @@ vi.mock('@/lib/storage/indexedDbStorage', () => ({
     import: vi.fn(),
     importZip: vi.fn(),
   },
-}));
-
-vi.mock('@/components/settings/SettingsPanel', () => ({
-  SettingsPanel: () => null,
 }));
 
 vi.mock('@/components/header/ExportDialog', () => ({
@@ -32,10 +28,20 @@ describe('Header', () => {
     vi.clearAllMocks();
   });
 
+  it('opens Settings with the mobile menu trigger as the return target', async () => {
+    const user = userEvent.setup();
+    const openSettings = vi.fn();
+    render(<Header settingsOpen={false} onOpenSettings={openSettings} />);
+    const menu = screen.getByRole('button', { name: 'Open menu' });
+    await user.click(menu);
+    await user.click(screen.getByRole('menuitem', { name: 'Settings' }));
+    await waitFor(() => expect(openSettings).toHaveBeenCalledWith(menu));
+  });
+
   it('opens the notation guide from the mobile menu without DOM querying', async () => {
     const user = userEvent.setup();
 
-    render(<Header />);
+    render(<Header settingsOpen={false} onOpenSettings={vi.fn()} />);
 
     await user.click(screen.getByRole('button', { name: /open menu/i }));
     await user.click(screen.getByRole('menuitem', { name: /notation guide/i }));
@@ -46,7 +52,7 @@ describe('Header', () => {
   it('rejects oversized import files before calling storage import', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const user = userEvent.setup();
-    const { container } = render(<Header />);
+    const { container } = render(<Header settingsOpen={false} onOpenSettings={vi.fn()} />);
 
     const input = container.querySelector(
       'input[type="file"][accept*="application/json"]',
@@ -70,7 +76,7 @@ describe('Header', () => {
 
   it('passes selected import options to storage import', async () => {
     const user = userEvent.setup();
-    const { container } = render(<Header />);
+    const { container } = render(<Header settingsOpen={false} onOpenSettings={vi.fn()} />);
 
     await user.click(
       screen.getAllByRole('button', { name: /import data/i })[0],
@@ -108,7 +114,7 @@ describe('Header', () => {
 
   it('shows zip import progress while importing a backup archive', async () => {
     const user = userEvent.setup();
-    const { container } = render(<Header />);
+    const { container } = render(<Header settingsOpen={false} onOpenSettings={vi.fn()} />);
     let resolveImport: (() => void) | undefined;
 
     vi.mocked(indexedDbStorage.importZip).mockImplementationOnce(

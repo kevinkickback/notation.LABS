@@ -5,7 +5,7 @@ import {
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -17,13 +17,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { ChangelogModal } from '@/components/updates/ChangelogModal';
 import { useSettings, useSettingsActions } from '@/context/SettingsContext';
 import { useUpdater } from '@/context/UpdaterContext';
 import { getAccentAppearance } from '@/lib/accentAppearance';
 import { FONT_OPTIONS } from '@/lib/defaults';
-import { reportError } from '@/lib/errors';
 import { notify } from '@/lib/notifications';
 import type { FontFamily } from '@/lib/types';
+import { getBundledReleaseHistory } from '@/lib/updater/releaseHistory';
+
+const releaseHistory = getBundledReleaseHistory(__APP_VERSION__);
 
 export function GeneralSettings() {
   const settings = useSettings();
@@ -37,17 +40,14 @@ export function GeneralSettings() {
     status: updaterStatus,
     checkForUpdate,
     showAvailableUpdate,
-    showChangelog,
-    dismissChangelog,
   } = useUpdater();
   const [accentDraft, setAccentDraft] = useState<string>(
     settings.accentColor || '#3b82f6',
   );
-  const [appVersion, setAppVersion] = useState<string | null>(null);
-  const [changelogLoading, setChangelogLoading] = useState(false);
   const [failedCheckRevision, setFailedCheckRevision] = useState<number | null>(
     null,
   );
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const checkFailed =
     failedCheckRevision !== null &&
     failedCheckRevision >= updaterStatus.revision;
@@ -59,17 +59,6 @@ export function GeneralSettings() {
       : updaterStatus.status === 'available' || updaterStatus.status === 'error'
         ? updaterStatus.status
         : 'idle';
-
-  useEffect(() => {
-    if (window.electronAPI?.getAppVersion) {
-      window.electronAPI
-        .getAppVersion()
-        .then(setAppVersion)
-        .catch((err) => {
-          reportError('GeneralSettings.getAppVersion', err);
-        });
-    }
-  }, []);
 
   useEffect(() => {
     setAccentDraft(settings.accentColor || '#3b82f6');
@@ -96,74 +85,10 @@ export function GeneralSettings() {
     }
   };
 
-  const fetchCurrentChangelogFromWeb = useCallback(async () => {
-    const version = __APP_VERSION__;
-    const tag = `v${version}`;
-    const apiUrl = `https://api.github.com/repos/kevinkickback/notation.LABS/releases/tags/${tag}`;
-    const res = await fetch(apiUrl, {
-      headers: {
-        Accept: 'application/vnd.github.v3+json',
-        'User-Agent': 'notation-labs-web',
-      },
-    });
-
-    if (!res.ok) {
-      throw new Error(
-        `Failed to fetch changelog (${res.status} ${res.statusText})`,
-      );
-    }
-
-    const data = await res.json();
-    if (typeof data.body !== 'string') {
-      throw new Error('Changelog is not available in release body');
-    }
-
-    return {
-      version,
-      changelog: data.body,
-    };
-  }, []);
-
-  const handleViewCurrentChangelog = useCallback(async () => {
-    setChangelogLoading(true);
-    showChangelog({
-      version: appVersion ?? __APP_VERSION__,
-      changelog: null,
-      loading: true,
-    });
-
-    try {
-      if (window.electronAPI?.getCurrentChangelog) {
-        const result = await window.electronAPI.getCurrentChangelog();
-        setAppVersion(result.version);
-        showChangelog({
-          version: result.version,
-          changelog: result.changelog ?? null,
-        });
-        return;
-      }
-
-      const result = await fetchCurrentChangelogFromWeb();
-      setAppVersion(result.version);
-      showChangelog(result);
-    } catch (err) {
-      dismissChangelog();
-      reportError('GeneralSettings.handleViewCurrentChangelog', err);
-      notify.error('Failed to load changelog');
-    } finally {
-      setChangelogLoading(false);
-    }
-  }, [
-    appVersion,
-    dismissChangelog,
-    fetchCurrentChangelogFromWeb,
-    showChangelog,
-  ]);
-
   return (
     <div className="space-y-6">
-      {/* Appearance Card - always shown */}
       <Card>
+        <h4 className="font-semibold">Appearance</h4>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -295,87 +220,95 @@ export function GeneralSettings() {
           </div>
         </CardContent>
       </Card>
-      {/* Updates Card and modals - always shown */}
       <Card>
+        <h4 className="font-semibold">Updates</h4>
         <CardContent className="space-y-4">
-          {typeof window !== 'undefined' && window.electronAPI && (
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Auto-Update</Label>
-                <p className="text-sm text-muted-foreground">
-                  Check for updates automatically on launch
-                </p>
+          {window.electronAPI && (
+            <>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>Auto-Update</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Check for updates automatically on launch
+                  </p>
+                </div>
+                <Switch
+                  checked={settings.autoUpdate ?? true}
+                  onCheckedChange={(v) => {
+                    void setSetting('autoUpdate', v);
+                    notify.success(
+                      v ? 'Auto-update enabled' : 'Auto-update disabled',
+                    );
+                  }}
+                />
               </div>
-              <Switch
-                checked={settings.autoUpdate ?? true}
-                onCheckedChange={(v) => {
-                  void setSetting('autoUpdate', v);
-                  notify.success(
-                    v ? 'Auto-update enabled' : 'Auto-update disabled',
-                  );
-                }}
-              />
-            </div>
-          )}
-          {typeof window !== 'undefined' && window.electronAPI && (
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Check for Updates</Label>
-                <p className="text-sm text-muted-foreground">
-                  {updateStatus === 'up-to-date' && (
-                    <span className="inline-flex items-center gap-1 text-success">
-                      <CheckCircleIcon size={14} weight="fill" /> Up to date
-                    </span>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>Check for Updates</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {updateStatus === 'up-to-date' && (
+                      <span className="inline-flex items-center gap-1 text-success">
+                        <CheckCircleIcon size={14} weight="fill" /> Up to date
+                      </span>
+                    )}
+                    {updateStatus === 'error' && (
+                      <span className="inline-flex items-center gap-1 text-destructive">
+                        <WarningCircleIcon size={14} weight="fill" /> Check
+                        failed
+                      </span>
+                    )}
+                    {updateStatus === 'available' && updaterStatus.update && (
+                      <span className="text-accent-text">
+                        v{updaterStatus.update.version} available
+                      </span>
+                    )}
+                    {updateStatus === 'idle' &&
+                      'Manually check for a new version'}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCheckForUpdate}
+                  disabled={updateChecking}
+                >
+                  {updateChecking ? (
+                    <SpinnerGapIcon size={16} className="animate-spin mr-1" />
+                  ) : (
+                    <ArrowsClockwiseIcon size={16} className="mr-1" />
                   )}
-                  {updateStatus === 'error' && (
-                    <span className="inline-flex items-center gap-1 text-destructive">
-                      <WarningCircleIcon size={14} weight="fill" /> Check failed
-                    </span>
-                  )}
-                  {updateStatus === 'available' && updaterStatus.update && (
-                    <span className="text-accent-text">
-                      v{updaterStatus.update.version} available
-                    </span>
-                  )}
-                  {updateStatus === 'idle' &&
-                    'Manually check for a new version'}
-                </p>
+                  {updateChecking ? 'Checking...' : 'Check Now'}
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCheckForUpdate}
-                disabled={updateChecking}
-              >
-                {updateChecking ? (
-                  <SpinnerGapIcon size={16} className="animate-spin mr-1" />
-                ) : (
-                  <ArrowsClockwiseIcon size={16} className="mr-1" />
-                )}
-                {updateChecking ? 'Checking...' : 'Check Now'}
-              </Button>
-            </div>
+            </>
           )}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <Label>Changelog</Label>
+              <p className="text-sm font-medium">Release notes</p>
               <p className="text-sm text-muted-foreground">
-                View what's new in the current version
+                Browse changes by version.
               </p>
             </div>
             <Button
               variant="outline"
               size="sm"
-              disabled={changelogLoading}
-              onClick={handleViewCurrentChangelog}
+              onClick={() => setChangelogOpen(true)}
             >
-              <ScrollIcon size={16} className="mr-1" /> View
+              <ScrollIcon size={16} />
+              Changelog (v{__APP_VERSION__})
             </Button>
           </div>
         </CardContent>
       </Card>
-      {/* Behavior Card - always shown */}
+      <ChangelogModal
+        open={changelogOpen}
+        onOpenChange={setChangelogOpen}
+        version={__APP_VERSION__}
+        changelog={null}
+        releases={releaseHistory}
+      />
       <Card>
+        <h4 className="font-semibold">Behavior</h4>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div>

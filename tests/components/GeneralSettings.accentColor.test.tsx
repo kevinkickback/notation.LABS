@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GeneralSettings } from '@/components/settings/GeneralSettings';
 import { UpdaterProvider } from '@/context/UpdaterContext';
 import { DEFAULT_SETTINGS } from '@/lib/defaults';
@@ -74,7 +74,7 @@ vi.mock('sonner', () => ({
   },
 }));
 
-describe('GeneralSettings accent color', () => {
+describe('Settings preferences and release notes', () => {
   beforeEach(() => {
     checkForUpdateMock.mockReset();
     getCurrentChangelogMock.mockReset();
@@ -165,12 +165,14 @@ describe('GeneralSettings accent color', () => {
     });
   });
 
-  it('loads the current changelog in electron mode', async () => {
+  it('opens bundled release history from General without an update request', async () => {
     renderGeneralSettings();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^view$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /changelog/i }));
 
-    expect(getCurrentChangelogMock).toHaveBeenCalled();
-    expect(await screen.findByText(/^Notes$/)).not.toBeNull();
+    const history = await screen.findByRole('dialog', { name: /^Changelog — v/ });
+    fireEvent.change(within(history).getByRole('combobox'), { target: { value: '1.8.0' } });
+    expect(within(history).getByText(/Added the ability to favorite games and characters/)).toBeTruthy();
+    expect(getCurrentChangelogMock).not.toHaveBeenCalled();
   });
 });

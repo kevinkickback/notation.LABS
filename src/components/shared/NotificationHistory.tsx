@@ -40,6 +40,7 @@ export function NotificationHistory() {
   const [attempt, setAttempt] = useState(0);
   const [clock, setClock] = useState(Date.now);
   const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openUpdateOnClose = useRef(false);
@@ -131,6 +132,12 @@ export function NotificationHistory() {
           sideOffset={10}
           collisionPadding={12}
           aria-labelledby={titleId}
+          onOpenAutoFocus={(event) => {
+            const title = titleRef.current;
+            if (!title) return;
+            event.preventDefault();
+            title.focus({ preventScroll: true });
+          }}
           onCloseAutoFocus={(event) => {
             if (!openUpdateOnClose.current) return;
             event.preventDefault();
@@ -142,7 +149,12 @@ export function NotificationHistory() {
           className="notification-history z-50 flex w-[400px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg outline-none"
         >
           <div className="flex items-center justify-between gap-3 border-b p-3">
-            <h2 id={titleId} className="font-semibold">
+            <h2
+              ref={titleRef}
+              id={titleId}
+              tabIndex={-1}
+              className="font-semibold outline-none"
+            >
               Notifications
             </h2>
             <Popover.Close asChild>

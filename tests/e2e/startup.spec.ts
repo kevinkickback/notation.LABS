@@ -19,7 +19,6 @@ for (const theme of ['light', 'dark'] as const) {
     const logo = overlay.locator('.startup-logo');
     await expect(logo).toHaveJSProperty('naturalWidth', 512);
     await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
-    const source = await logo.getAttribute('src');
     for (const viewport of [{ width: 1440, height: 900 }, { width: 800, height: 600 }, { width: 375, height: 667 }, { width: 320, height: 480 }]) {
       await page.setViewportSize(viewport);
       await expect(logo).toBeInViewport();
@@ -33,10 +32,9 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await page.evaluate(() => (window as unknown as { finishStartupBrandProbe: () => void }).finishStartupBrandProbe());
     await expect(overlay).toHaveCount(0);
-    const headerLogo = page.locator('header img');
-    await expect(headerLogo).toHaveJSProperty('naturalWidth', 32);
-    await expect(headerLogo).toHaveAttribute('src', /(?:^data:image\/svg\+xml|app-mark.*\.svg)/);
-    expect(await headerLogo.getAttribute('src')).not.toBe(source);
+    const headerLogo = page.locator('header [data-slot="app-mark"]');
+    await expect(headerLogo).toHaveAttribute('viewBox', '0 0 32 32');
+    await expect(headerLogo.locator('[data-slot="app-mark-liquid"]')).toHaveCSS('fill', 'rgb(59, 130, 246)');
     for (const width of [320, 800, 1440]) {
       await page.setViewportSize({ width, height: 700 });
       await expect(headerLogo).toBeInViewport();

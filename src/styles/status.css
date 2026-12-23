@@ -12,6 +12,25 @@
   color: var(--muted-foreground);
   font-size: 0.8125rem;
 }
+.workspace-footer-transition {
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.workspace-footer-transition > span {
+  display: block;
+  width: 50%;
+  height: 100%;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent-text),
+    transparent
+  );
+}
 .workspace-status {
   width: 100%;
   display: flex;

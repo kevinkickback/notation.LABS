@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComboFormDialog } from '@/components/combo/ComboFormDialog';
+import { SettingsPresentationProvider } from '@/context/SettingsPresentation';
 import { createCombo, updateCombo } from '@/lib/application/comboCommands';
+import { DEFAULT_SETTINGS } from '@/lib/defaults';
 import type { Game, Character, Combo } from '@/lib/types';
 
 vi.mock('@/lib/application/comboCommands', () => ({
@@ -189,6 +191,39 @@ describe('ComboFormDialog', () => {
     expect(screen.getByText('H')).not.toBeNull();
     expect(screen.getByText('S')).not.toBeNull();
   });
+
+  it.each(['visual-icons', 'colored-text'] as const)(
+    'renders available buttons with the selected shape and scale in %s mode',
+    (displayMode) => {
+      render(
+        <SettingsPresentationProvider
+          settings={{
+            ...DEFAULT_SETTINGS,
+            displayMode,
+            iconStyle: 'square',
+            comboScale: 1.25,
+          }}
+          actions={{
+            setSettings: async () => true,
+            setSetting: async () => true,
+            setNotesPanelOpen: async () => {},
+          }}
+        >
+          <ComboFormDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            game={mockGame}
+            character={mockCharacter}
+            editingCombo={null}
+            allTags={[]}
+          />
+        </SettingsPresentationProvider>,
+      );
+      const buttonIcon = screen.getByRole('img', { name: /^Button L$/ });
+      expect(buttonIcon.querySelector('rect')).not.toBeNull();
+      expect(buttonIcon.getAttribute('width')).toBe('30');
+    },
+  );
 
   it('associates the Markdown hint with the description field', () => {
     render(

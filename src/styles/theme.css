@@ -32,7 +32,7 @@
 
   --border: oklch(0.78 0.02 265);
   --input: oklch(0.56 0.02 265);
-  --ring: oklch(0.48 0.26 285);
+  --ring: var(--accent-text);
 
   --combo-hold: oklch(0.55 0.17 75);
   --combo-hold-outline: oklch(0.16 0.03 265);
@@ -76,7 +76,6 @@
 
   --border: oklch(0.3 0.02 265);
   --input: oklch(0.56 0.025 265);
-  --ring: oklch(0.65 0.24 285);
 
   --combo-hold: oklch(0.82 0.16 85);
   --combo-hold-outline: oklch(0.16 0.03 265);

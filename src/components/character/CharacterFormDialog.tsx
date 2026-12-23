@@ -170,12 +170,8 @@ export function CharacterFormDialog({
       />
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
+          hideCloseButton
           className="dialog-form entity-form-dialog character-form-dialog flex flex-col overflow-hidden"
-          onOpenAutoFocus={(event) => {
-            if (pending) return;
-            event.preventDefault();
-            document.getElementById(charNameId)?.focus();
-          }}
         >
           <form
             aria-busy={pending}
@@ -186,7 +182,7 @@ export function CharacterFormDialog({
             }}
           >
             <DialogHeader className="shrink-0 border-b border-border pb-4 pr-6">
-              <DialogTitle>
+              <DialogTitle accented>
                 {editingCharacter
                   ? 'Edit Character'
                   : `Add Character to ${game.name}`}
@@ -262,6 +258,7 @@ export function CharacterFormDialog({
               <Button
                 type="button"
                 variant="outline"
+                data-dialog-dismiss
                 onClick={() => onOpenChange(false)}
               >
                 Cancel

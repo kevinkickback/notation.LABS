@@ -212,7 +212,7 @@ for (const status of ['available', 'downloaded'] as const) {
     await expect(details).toBeVisible();
     await expect.poll(() => details.evaluate(element => element.contains(document.activeElement))).toBe(true);
     await expect(history).toHaveCount(0);
-    await details.getByRole('button', { name: 'Close', exact: true }).click();
+    await details.getByRole('button', { name: status === 'available' ? 'Cancel' : 'Later', exact: true }).click();
     await expect(details).toHaveCount(0);
     await expect(bell).toBeFocused();
     await page.keyboard.press('Enter');

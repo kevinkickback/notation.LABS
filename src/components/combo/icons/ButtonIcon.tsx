@@ -14,15 +14,6 @@ interface ButtonIconProps {
   accentColor?: string;
 }
 
-function resolveShape(
-  _button: string,
-  iconStyle: IconStyle,
-): 'circle' | 'square' | 'hexagon' {
-  if (iconStyle === 'round') return 'circle';
-  if (iconStyle === 'square') return 'square';
-  return 'hexagon';
-}
-
 export function ButtonIcon({
   button,
   label,
@@ -38,33 +29,19 @@ export function ButtonIcon({
     notationProfile === 'tekken'
       ? getTekkenButtonIcon(button, accentColor)
       : undefined;
-  if (image) {
-    const tekkenSize = Math.round(size * 1.25);
-    return (
-      <img
-        src={image}
-        alt={label ?? `Button ${button}`}
-        width={tekkenSize}
-        height={tekkenSize}
-        className={className}
-      />
-    );
-  }
-
+  const renderedSize = image ? Math.round(size * 1.25) : size;
   const svgProps = {
-    width: size,
-    height: size,
+    width: renderedSize,
+    height: renderedSize,
     viewBox: '0 0 36 36',
     className,
     style: { color: readableColor(color) },
   };
 
-  const shape = resolveShape(button, iconStyle);
-
   return (
     <svg {...svgProps} role="img" aria-labelledby={titleId}>
       <title id={titleId}>{label ?? `Button ${button}`}</title>
-      {shape === 'circle' && (
+      {iconStyle === 'round' && (
         <>
           <circle
             cx="18"
@@ -85,7 +62,7 @@ export function ButtonIcon({
         </>
       )}
 
-      {shape === 'square' && (
+      {iconStyle === 'square' && (
         <>
           <rect
             x="4"
@@ -110,7 +87,7 @@ export function ButtonIcon({
         </>
       )}
 
-      {shape === 'hexagon' && (
+      {iconStyle === 'hexagon' && (
         <>
           <path
             d="M 18 2 L 32 10 L 32 26 L 18 34 L 4 26 L 4 10 Z"
@@ -127,18 +104,22 @@ export function ButtonIcon({
         </>
       )}
 
-      <text
-        x="18"
-        y="18"
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fontSize="14"
-        fontWeight="700"
-        fill="currentColor"
-        stroke="none"
-      >
-        {button}
-      </text>
+      {image ? (
+        <image href={image} x="6" y="6" width="24" height="24" />
+      ) : (
+        <text
+          x="18"
+          y="18"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize="14"
+          fontWeight="700"
+          fill="currentColor"
+          stroke="none"
+        >
+          {button}
+        </text>
+      )}
     </svg>
   );
 }

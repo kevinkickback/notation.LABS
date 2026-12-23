@@ -1,5 +1,5 @@
 import { ArrowsOutIcon } from '@phosphor-icons/react';
-import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import { useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,15 +11,22 @@ import {
 import { useSettingsActions } from '@/context/SettingsContext';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { getYouTubeEmbedUrl } from '@/lib/media/youtube';
-import { cn } from '@/lib/utils';
+
+const VIDEO_PLAYER_WIDTHS = {
+  sm: 526,
+  md: 854,
+  lg: 1280,
+  xl: 1920,
+} as const;
+type VideoSize = keyof typeof VIDEO_PLAYER_WIDTHS;
 
 interface VideoPlayerDialogProps {
   open: boolean;
   onClose: () => void;
   videoUrl: string | null;
   title: string;
-  videoSize: 'sm' | 'md' | 'lg' | 'xl';
-  onVideoSizeChange: (size: 'sm' | 'md' | 'lg' | 'xl') => void;
+  videoSize: VideoSize;
+  onVideoSizeChange: (size: VideoSize) => void;
 }
 
 type WebkitFullscreenVideoElement = HTMLVideoElement & {
@@ -39,7 +46,7 @@ export function VideoPlayerDialog({
   const youtubeEmbedUrl = videoUrl ? getYouTubeEmbedUrl(videoUrl) : null;
   const mediaContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleSizeChange = async (size: 'sm' | 'md' | 'lg' | 'xl') => {
+  const handleSizeChange = async (size: VideoSize) => {
     onVideoSizeChange(size);
     await setSetting('videoPlayerSize', size);
   };
@@ -77,18 +84,25 @@ export function VideoPlayerDialog({
     >
       <DialogContent
         aria-describedby={undefined}
-        className={cn(
-          'transition-[max-width] duration-200',
-          videoSize === 'sm' && 'sm:max-w-xl',
-          videoSize === 'md' && 'sm:max-w-2xl',
-          videoSize === 'lg' && 'sm:max-w-4xl',
-          videoSize === 'xl' && 'sm:max-w-6xl',
-        )}
+        className="demo-video-dialog flex flex-col motion-safe:transition-[max-width] duration-200"
+        style={
+          {
+            '--demo-player-width': `${VIDEO_PLAYER_WIDTHS[videoSize]}px`,
+          } as CSSProperties
+        }
       >
         <DialogHeader>
-          <div className="flex items-center justify-between pr-8">
-            <DialogTitle>{title} — Demo</DialogTitle>
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <DialogTitle
+              accented
+              className="min-w-0 flex-1 basis-52 wrap-anywhere"
+            >
+              {title} — Demo
+            </DialogTitle>
+            <fieldset
+              aria-label="Video display"
+              className="flex shrink-0 items-center gap-1"
+            >
               {isMobile ? (
                 <Button
                   variant="ghost"
@@ -96,6 +110,7 @@ export function VideoPlayerDialog({
                   className="h-7 px-2"
                   onClick={handleFullscreen}
                   title="Fullscreen"
+                  aria-label="Fullscreen"
                 >
                   <ArrowsOutIcon className="size-4" />
                 </Button>
@@ -107,23 +122,24 @@ export function VideoPlayerDialog({
                     size="sm"
                     className="h-7 px-2 text-xs font-mono"
                     onClick={() => handleSizeChange(size)}
+                    aria-pressed={videoSize === size}
                   >
                     {size.toUpperCase()}
                   </Button>
                 ))
               )}
-            </div>
+            </fieldset>
           </div>
         </DialogHeader>
         {videoUrl &&
           (youtubeEmbedUrl ? (
             <div
               ref={mediaContainerRef}
-              className="relative w-full aspect-video"
+              className="relative aspect-video min-h-[200px] w-full"
             >
               <iframe
                 src={youtubeEmbedUrl}
-                className="absolute inset-0 w-full h-full rounded-lg"
+                className="absolute inset-y-0 left-1/2 h-full max-w-full -translate-x-1/2 aspect-video rounded-lg"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 title={`${title} — Demo`}
@@ -136,8 +152,7 @@ export function VideoPlayerDialog({
                 controls
                 autoPlay
                 onDoubleClick={handleVideoDoubleClick}
-                className="w-full rounded-lg"
-                style={{ maxHeight: '80vh' }}
+                className="max-h-[var(--demo-available-height)] w-full rounded-lg object-contain"
               >
                 <track
                   kind="captions"

@@ -21,8 +21,8 @@ function card(page: Page, name: string): Locator {
   return page.locator('main [data-slot="card"]').filter({ has: page.locator('h3', { hasText: name }) });
 }
 
-async function checkSlider(page: Page, cards: Locator[], ratios: number[]) {
-  await page.getByRole('button', { name: 'View', exact: true }).click();
+async function checkSlider(page: Page, cards: Locator[], ratios: number[], menuName = 'More options') {
+  await page.getByRole('button', { name: menuName, exact: true }).click();
   const slider = page.getByRole('slider', { name: 'Card size', exact: true });
   if (await slider.getAttribute('aria-disabled') === 'true') {
     await page.keyboard.press('Escape');
@@ -51,7 +51,7 @@ async function checkSlider(page: Page, cards: Locator[], ratios: number[]) {
 }
 
 test('fills the grid and offers a visible change at every slider step in both collections', async ({ page }) => {
-  await checkSlider(page, [card(page, 'Size fixture')], [3 / 4]);
+  await checkSlider(page, [card(page, 'Size fixture')], [3 / 4], 'More library actions');
   await page.locator('h3', { hasText: 'Size fixture' }).click();
   await expect(page.locator('h3', { hasText: 'Landscape fixture' })).toBeVisible();
   await checkSlider(page, [card(page, 'Landscape fixture'), card(page, 'Portrait fixture')], [4 / 3, 3 / 4]);
@@ -65,13 +65,13 @@ test('fills the grid and offers a visible change at every slider step in both co
   })).toEqual([300, 300]);
   await page.reload();
   await expect(page.locator('h3', { hasText: 'Size fixture' })).toBeVisible();
-  await checkSlider(page, [card(page, 'Size fixture')], [3 / 4]);
+  await checkSlider(page, [card(page, 'Size fixture')], [3 / 4], 'More library actions');
   await page.locator('h3', { hasText: 'Size fixture' }).click();
   await checkSlider(page, [card(page, 'Landscape fixture'), card(page, 'Portrait fixture')], [4 / 3, 3 / 4]);
   await page.setViewportSize({ width: 320, height: 700 });
   const grid = card(page, 'Landscape fixture').locator('..');
   expect(await card(page, 'Landscape fixture').evaluate(element => element.clientWidth)).toBeLessThanOrEqual(await grid.evaluate(element => element.clientWidth));
-  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'Card size', exact: true })).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(async () => {
@@ -125,7 +125,7 @@ test('keeps imported out-of-range and fractional game sizes consistent with the 
       await indexedDbStorage.settings.update({ gameCardSize: target });
     }, target);
     await expect.poll(() => grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(columns);
-    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('button', { name: 'More library actions', exact: true }).click();
     const slider = page.getByRole('slider', { name: 'Card size', exact: true });
     await expect(slider).toHaveAttribute('aria-valuetext', `${Math.round((width - 16 * (columns - 1)) / columns)} pixels, ${columns} per row`);
     await page.keyboard.press('Escape');
@@ -150,7 +150,7 @@ test('recalculates card sizes after docking without changing a saved preference'
   await page.getByRole('button', { name: 'Notebook layout', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Dock right', exact: true }).click();
   await expect.poll(() => character.evaluate(element => element.getBoundingClientRect().width)).not.toBe(initialWidth);
-  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
   const slider = page.getByRole('slider', { name: 'Card size', exact: true });
   await expect(slider).toHaveAttribute('aria-valuetext', /pixels, \d+ per row/);
   await expect.poll(() => page.evaluate(async () => {
@@ -162,10 +162,10 @@ test('recalculates card sizes after docking without changing a saved preference'
 
 test('remembers each game and character independently and removes the default-open setting', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   await expect(settings.getByRole('switch', { name: 'Notes Open by Default', exact: true })).toHaveCount(0);
   await expect(settings.getByText('Notes Open by Default', { exact: true })).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.locator('h3', { hasText: 'Size fixture' }).click();
   const gameToggle = page.getByRole('button', { name: 'Notes', exact: true });
   await expect(gameToggle).toHaveAttribute('aria-expanded', 'false');
@@ -262,12 +262,13 @@ for (const width of [1440, 800]) {
 
 async function checkDivider(editor: Locator) {
   const left = editor.locator('.entity-artwork');
-  const right = editor.locator('.entity-identity');
-  const leftBox = await left.boundingBox();
-  const rightBox = await right.boundingBox();
-  const notesBox = await editor.locator('.entity-notes').boundingBox();
-  expect(rightBox?.y).toBeCloseTo(leftBox?.y ?? -1, 1);
-  expect((leftBox?.y ?? 0) + (leftBox?.height ?? 0)).toBeGreaterThanOrEqual((notesBox?.y ?? 0) + (notesBox?.height ?? 0) - 1);
+  await expect.poll(() => editor.evaluate(element => {
+    const artwork = element.querySelector('.entity-artwork')?.getBoundingClientRect();
+    const identity = element.querySelector('.entity-identity')?.getBoundingClientRect();
+    const notes = element.querySelector('.entity-notes')?.getBoundingClientRect();
+    return !!artwork && !!identity && !!notes
+      && Math.abs(artwork.top - identity.top) < 0.05 && artwork.bottom >= notes.bottom - 1;
+  })).toBe(true);
   await expect(left).toHaveCSS('border-right-width', '1px');
 }
 
@@ -297,11 +298,12 @@ test('extends game and character dividers for either taller column in add and ed
 
 test('squares Settings navigation and removes delete-dialog dividers', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   await expect(settings.locator('.settings-navigation')).toHaveCSS('border-radius', '0px');
-  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.setViewportSize({ width: 320, height: 480 });
-  await page.getByRole('button', { name: 'Delete Size fixture', exact: true }).click();
+  const opener = page.getByRole('button', { name: 'Delete Size fixture', exact: true });
+  await opener.click();
   const confirmation = page.getByRole('alertdialog');
   await expect(confirmation).toBeVisible();
   const box = await confirmation.boundingBox();
@@ -312,8 +314,16 @@ test('squares Settings navigation and removes delete-dialog dividers', async ({ 
   expect(box.y + box.height).toBeLessThanOrEqual(480);
   await expect(confirmation.locator('[data-slot="alert-dialog-header"]')).toHaveCSS('border-bottom-width', '0px');
   await expect(confirmation.locator('[data-slot="alert-dialog-footer"]')).toHaveCSS('border-top-width', '0px');
+  const heading = confirmation.getByRole('heading', { name: 'Delete Size fixture?', exact: true });
+  await expect(heading).toContainText('//');
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS('outline-style', 'none');
   await expect(confirmation.getByRole('button', { name: 'Delete', exact: true })).toBeInViewport();
   await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport();
-  await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  await expect(opener).toBeFocused();
   await expect(card(page, 'Size fixture')).toBeVisible();
 });

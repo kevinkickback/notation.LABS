@@ -26,12 +26,14 @@ test('preserves both nested repeat groups in text and icon views after reload', 
   await navigate();
   const card = page.locator('.combo-card').filter({ has: page.getByRole('heading', { name: 'Nested route', exact: true }) });
   await checkRepeats(card);
-  await page.getByTitle('Icons', { exact: true }).click();
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Icon notation', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Button L', exact: true }).first()).toBeVisible();
   await checkRepeats(card);
   await page.reload();
   await navigate();
   await checkRepeats(card);
-  await page.getByTitle('Text', { exact: true }).click();
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Text notation', exact: true }).click();
   await checkRepeats(card);
 });

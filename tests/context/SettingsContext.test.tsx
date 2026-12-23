@@ -194,7 +194,7 @@ describe('SettingsContext', () => {
       };
     });
 
-    const { queryByText } = await renderSettings(
+    const { queryByText, queryByRole } = await renderSettings(
       <SettingsProvider>
         <div>child</div>
       </SettingsProvider>,
@@ -212,7 +212,7 @@ describe('SettingsContext', () => {
     await waitFor(() => {
       expect(queryByText('Updating Combo Parsing...')).toBeTruthy();
       expect(
-        queryByText('Editing is temporarily disabled during this update.'),
+        queryByRole('progressbar', { name: 'Combo parsing progress' }),
       ).toBeTruthy();
     });
 

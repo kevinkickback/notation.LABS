@@ -99,7 +99,7 @@ describe('ComboDisplay', () => {
         ['#111111', '#fff'],
     ])('adds a contrasting inner ring to the Tekken button with accent %s', (accentColor, foreground) => {
         render(<ButtonIcon button="1" notationProfile="tekken" accentColor={accentColor} />);
-        const source = screen.getByRole('img', { name: 'Button 1' }).getAttribute('src') ?? '';
+        const source = screen.getByRole('img', { name: 'Button 1' }).querySelector('image')?.getAttribute('href') ?? '';
         const svg = decodeURIComponent(source);
         expect(svg).toContain(`stop-color:${accentColor}`);
         expect(svg).toContain(`<circle r="10" fill="none" stroke="${foreground}" stroke-width="3"/>`);
@@ -619,13 +619,14 @@ describe('ComboDisplay', () => {
         const tokens = parseComboNotation('1+2 > 3+4 > X', game.buttonLayout, { profile: 'tekken' });
         render(<ComboDisplay tokens={tokens} game={game} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} />);
         const labels = ['Button 1, Left Punch', 'Button 2, Right Punch', 'Button 3, Left Kick', 'Button 4, Right Kick'];
-        const assets = labels.map(name => screen.getByRole('img', { name }).getAttribute('src'));
+        const assets = labels.map(name => screen.getByRole('img', { name }).querySelector('image')?.getAttribute('href'));
         expect(assets.every(source => source && /(?:data:image\/svg\+xml|\.svg)/.test(source))).toBe(true);
         expect(new Set(assets).size).toBe(4);
         for (const label of labels) {
             const button = screen.getByRole('img', { name: label });
             expect(button.getAttribute('width')).toBe('38');
-            const svg = decodeURIComponent(button.getAttribute('src') ?? '');
+            expect(button.querySelector('circle[stroke="currentColor"]')).not.toBeNull();
+            const svg = decodeURIComponent(button.querySelector('image')?.getAttribute('href') ?? '');
             expect(svg).toContain('stop-color:#35d07f');
             expect(svg).toContain('fill:#e8e8e8');
         }

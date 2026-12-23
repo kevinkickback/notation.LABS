@@ -8,6 +8,8 @@ import {
   useState,
 } from 'react';
 import { ComboDisplay } from '@/components/combo/ComboDisplay';
+import { getTokenColor } from '@/components/combo/comboDisplayUtils';
+import { ButtonIcon } from '@/components/combo/icons/ButtonIcon';
 import { FormSection } from '@/components/shared/FormSection';
 import { RequiredBadge } from '@/components/shared/RequiredBadge';
 import { Badge } from '@/components/ui/badge';
@@ -35,9 +37,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSettings } from '@/context/SettingsContext';
 import { useMediaRequest } from '@/hooks/useMediaRequest';
 import { useSubmission } from '@/hooks/useSubmission';
+import { getAccentAppearance } from '@/lib/accentAppearance';
 import { createCombo, updateCombo } from '@/lib/application/comboCommands';
 import { reportError } from '@/lib/errors';
 import { extractYouTubeVideoId, fetchYouTubeTitle } from '@/lib/media/youtube';
+import { getButtonAccessibilityLabel } from '@/lib/notationProfiles';
 import { notify } from '@/lib/notifications';
 import { parseComboNotation } from '@/lib/parser';
 import {
@@ -78,7 +82,14 @@ export function ComboFormDialog({
   editingCombo,
   allTags,
 }: ComboFormDialogProps) {
-  const { displayMode } = useSettings();
+  const { accentColor, comboScale, displayMode, iconStyle, notationColors } =
+    useSettings();
+  const notationProfile = game.notationProfile ?? 'standard';
+  const showButtonIcons = displayMode === 'visual-icons';
+  const tekkenAccent =
+    showButtonIcons && notationProfile === 'tekken'
+      ? getAccentAppearance(accentColor).background
+      : undefined;
   const [draft, setDraft] = useState(() => createComboDraft());
   const {
     name,
@@ -286,7 +297,10 @@ export function ComboFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[792px] dialog-form combo-form-dialog flex flex-col overflow-hidden">
+      <DialogContent
+        hideCloseButton
+        className="max-w-[792px] dialog-form combo-form-dialog flex flex-col overflow-hidden"
+      >
         <form
           aria-busy={pending}
           className="flex min-h-0 flex-1 flex-col"
@@ -296,7 +310,7 @@ export function ComboFormDialog({
           }}
         >
           <DialogHeader className="shrink-0 border-b border-border pb-4 pr-6">
-            <DialogTitle>
+            <DialogTitle accented>
               {editingCombo ? 'Edit' : 'Add'} Combo for {character.name}
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -338,14 +352,52 @@ export function ComboFormDialog({
                     <span className="text-xs text-muted-foreground">
                       Available buttons:
                     </span>
-                    {game.buttonLayout.map((btn) => (
-                      <span
-                        key={btn}
-                        className="rounded bg-muted px-2 py-0.5 font-mono text-xs"
-                      >
-                        {btn}
-                      </span>
-                    ))}
+                    <div className="flex w-max max-w-full flex-wrap items-center gap-1.5">
+                      {game.buttonLayout.map((button) => {
+                        const iconLabel = button.toUpperCase();
+                        const color = getTokenColor(
+                          {
+                            type: 'button',
+                            value: iconLabel,
+                            rawValue: button,
+                          },
+                          notationColors,
+                          game.buttonColors,
+                        );
+
+                        return (
+                          <span
+                            key={button}
+                            className="inline-flex items-center"
+                          >
+                            <ButtonIcon
+                              button={showButtonIcons ? iconLabel : button}
+                              label={getButtonAccessibilityLabel(
+                                notationProfile,
+                                iconLabel,
+                              )}
+                              notationProfile={
+                                showButtonIcons ? notationProfile : undefined
+                              }
+                              accentColor={tekkenAccent}
+                              iconStyle={iconStyle}
+                              color={color}
+                              size={Math.round(24 * (comboScale ?? 1))}
+                            />
+                            {showButtonIcons &&
+                              notationProfile === 'tekken' &&
+                              /^[1-4]$/.test(button) && (
+                                <span
+                                  aria-hidden="true"
+                                  className="font-mono text-xs"
+                                >
+                                  {button}
+                                </span>
+                              )}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -588,6 +640,7 @@ export function ComboFormDialog({
             <Button
               type="button"
               variant="outline"
+              data-dialog-dismiss
               onClick={() => onOpenChange(false)}
             >
               Cancel

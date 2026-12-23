@@ -201,9 +201,12 @@ test('resizes the floating notebook within bounds and remembers its size across 
   await gamePanel.getByRole('button', { name: 'Resize notebook', exact: true }).press('ArrowUp');
   await expect(gamePanel).toHaveCSS('width', '670px');
   await expect(gamePanel).toHaveCSS('height', '700px');
+  const maxHeight = await gamePanel.evaluate(element =>
+    Math.min(1000, Math.round(innerHeight - element.getBoundingClientRect().top - 44)),
+  );
   await resizeFloatingNotebook(page, gamePanel, -2000, 2000);
   await expect(gamePanel).toHaveCSS('width', '800px');
-  await expect(gamePanel).toHaveCSS('height', '868px');
+  await expect(gamePanel).toHaveCSS('height', `${maxHeight}px`);
   await page.mouse.up();
   await resizeFloatingNotebook(page, gamePanel, 2000, -2000);
   await expect(gamePanel).toHaveCSS('width', '320px');
@@ -303,13 +306,15 @@ test('groups Notes with the toolbar actions after Search across window sizes', a
   const search = page.getByPlaceholder('Search characters...');
   const notes = page.getByRole('button', { name: 'Notes', exact: true });
   const actions = page.locator('.notebook-trigger-slot').locator('..');
-  await expect(actions.getByRole('button')).toHaveText(['Notes', 'Sort', 'View', '', 'Add Character']);
+  await expect(actions.getByRole('button')).toHaveText(['Notes', 'Sort', '', 'Add Character']);
   await search.focus();
   await search.press('Tab');
+  const shortcut = page.getByRole('button', { name: 'Open command palette' });
+  await expect(shortcut).toBeFocused();
+  await shortcut.press('Tab');
   await expect(notes).toBeFocused();
-  const title = page.getByRole('heading', { name: 'Street Fighter 6', exact: true });
-  const identity = title.locator('..').locator('..');
-  const toolbar = search.locator('..').locator('..');
+  const title = page.getByRole('heading', { name: 'Characters', exact: true });
+  const toolbar = page.getByRole('region', { name: 'Character controls' });
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1040, height: 735 }, { width: 959, height: 735 }, { width: 800, height: 600 }, { width: 640, height: 600 }, { width: 320, height: 480 }]) {
     await page.setViewportSize(viewport);
     const searchBox = await search.boundingBox();
@@ -319,11 +324,11 @@ test('groups Notes with the toolbar actions after Search across window sizes', a
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await expect(notes).toBeVisible();
     await expect(actions.getByRole('button', { name: 'Add Character', exact: true })).toBeVisible();
-    const identityBox = await identity.boundingBox();
+    const identityBox = await title.boundingBox();
     const toolbarBox = await toolbar.boundingBox();
     const mainBox = await page.locator('.notebook-main').boundingBox();
     if (!identityBox || !toolbarBox || !mainBox) throw new Error('Missing game page header');
-    expect(identityBox.width).toBeGreaterThanOrEqual(Math.min(320, mainBox.width) - 1);
+    expect(toolbarBox.width).toBeLessThanOrEqual(mainBox.width + 1);
     expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     if (toolbarBox.y < identityBox.y + identityBox.height) expect(toolbarBox.x).toBeGreaterThanOrEqual(identityBox.x + identityBox.width + 15);
     else expect(toolbarBox.y).toBeGreaterThanOrEqual(identityBox.y + identityBox.height + 15);
@@ -335,18 +340,18 @@ test('groups Notes with the toolbar actions after Search across window sizes', a
 test('keeps the game title and toolbar usable when either notebook dock constrains the page', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
-  const title = page.getByRole('heading', { name: 'Street Fighter 6', exact: true }).first();
-  const identity = title.locator('..').locator('..');
+  const title = page.getByRole('heading', { name: 'Characters', exact: true });
+  const controls = page.getByRole('region', { name: 'Character controls' });
   for (const side of ['left', 'right']) {
     await chooseNotebookLayout(page, `Dock ${side}`);
     const dock = page.getByRole('complementary', { name: 'Street Fighter 6 Notebook' });
     await dock.getByRole('separator', { name: 'Notebook width', exact: true }).press('End');
     for (const width of [1100, 1173, 1440, 2560]) {
       await page.setViewportSize({ width, height: 890 });
-      const identityBox = await identity.boundingBox();
+      const controlsBox = await controls.boundingBox();
       const mainBox = await page.locator('.notebook-main').boundingBox();
-      if (!identityBox || !mainBox) throw new Error('Missing docked game header');
-      expect(identityBox.width).toBeGreaterThanOrEqual(Math.min(320, mainBox.width) - 1);
+      if (!controlsBox || !mainBox) throw new Error('Missing docked game header');
+      expect(controlsBox.width).toBeLessThanOrEqual(mainBox.width + 1);
       expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       await expect(page.getByRole('button', { name: 'Add Character', exact: true })).toBeVisible();
@@ -359,7 +364,7 @@ test('keeps the game title and toolbar usable when either notebook dock constrai
   await page.getByRole('button', { name: 'More options', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Select Characters', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Select All', exact: true })).toBeVisible();
-  expect((await identity.boundingBox())?.width).toBeGreaterThanOrEqual(320);
+  await expect(title).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByPlaceholder('Search characters...')).toBeVisible();
 });
@@ -402,7 +407,7 @@ test('keeps notation above the details footer in narrow cards and preserves thei
   await card.getByRole('button', { name: 'Edit combo', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Edit Combo for Ryu', exact: true });
   await expect(editor).toBeVisible();
-  await editor.getByRole('button', { name: 'Close', exact: true }).click();
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   await card.getByRole('button', { name: 'Duplicate combo', exact: true }).click();
   const copy = page.locator('.combo-card').filter({ has: page.getByRole('heading', { name: 'Mid-screen confirm (copy)', exact: true }) });
   await expect(copy).toBeVisible();
@@ -411,7 +416,7 @@ test('keeps notation above the details footer in narrow cards and preserves thei
   await confirmation.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(copy).toHaveCount(0);
   await metadata.getByText('#Corner', { exact: true }).click();
-  await expect(page.getByPlaceholder('Search combos...')).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search combos' })).toBeVisible();
   await page.setViewportSize({ width: 1173, height: 890 });
   await page.getByRole('button', { name: 'Notes & Resources', exact: true }).click();
   await chooseNotebookLayout(page, 'Dock left');
@@ -941,7 +946,7 @@ test('docks beside the workspace, preserves drafts through resizing, and restore
     await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
     const comboEditor = page.getByRole('dialog', { name: 'Add Combo for Ryu', exact: true });
     await expect(comboEditor).toBeVisible();
-    await comboEditor.getByRole('button', { name: 'Close', exact: true }).click();
+    await comboEditor.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dock).toBeVisible();
   }
 

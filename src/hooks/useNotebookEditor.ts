@@ -61,6 +61,7 @@ export function useNotebookEditor(
   const noteFocusRequested = useRef(false);
   const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
   const resourceFocusRequested = useRef(false);
+  const resourceInputRef = useRef<HTMLInputElement | null>(null);
   const noteId = useId();
   const urlId = useId();
   const labelId = useId();
@@ -74,6 +75,7 @@ export function useNotebookEditor(
     if (!hasModalOverlay()) input.focus();
   }, []);
   const focusResourceInput = useCallback((input: HTMLInputElement | null) => {
+    resourceInputRef.current = input;
     if (!input || !resourceFocusRequested.current) return;
     resourceFocusRequested.current = false;
     if (!hasModalOverlay()) input.focus();
@@ -151,7 +153,15 @@ export function useNotebookEditor(
 
   const openResourceEditor = (link?: CharacterLink) => {
     if (props.kind !== 'character') return;
+    if (resourceDraft && resourceDraft.id !== link?.id) {
+      notify.info('Save or cancel the current resource edit first.');
+      return;
+    }
     resourceFocusRequested.current = true;
+    if (resourceInputRef.current) {
+      resourceFocusRequested.current = false;
+      if (!hasModalOverlay()) resourceInputRef.current.focus();
+    }
     resourceEditorOpenerRef.current =
       document.activeElement instanceof HTMLButtonElement
         ? document.activeElement
@@ -161,8 +171,7 @@ export function useNotebookEditor(
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
-    if (link || !resourceDraft)
-      setResourceDraft(link ?? { url: '', label: '' });
+    if (!resourceDraft) setResourceDraft(link ?? { url: '', label: '' });
     setUrlError(null);
     setActiveTab('resources');
     if (!isOpen) onToggle();

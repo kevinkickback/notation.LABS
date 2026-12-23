@@ -20,6 +20,7 @@ import {
   useNotebookEditor,
 } from '@/hooks/useNotebookEditor';
 import { useNotebookPlacement } from '@/hooks/useNotebookPlacement';
+import type { CharacterLink } from '@/lib/types';
 import { hasModalOverlay } from '@/lib/uiFocus';
 import { NotebookDockResize } from './notebook/NotebookDockResize';
 import { NotebookLayoutMenu } from './notebook/NotebookLayoutMenu';
@@ -35,7 +36,9 @@ export {
   NotebookWorkspace,
 } from './notebook/NotebookWorkspace';
 export interface EntityNotebookRef {
+  open: () => void;
   editNote: () => void;
+  editResource: (link?: CharacterLink) => void;
 }
 type EntityNotebookProps = NotebookEntity & {
   entityName: string;
@@ -66,6 +69,8 @@ export const EntityNotebook = forwardRef<
     isOpen,
     workspace: workspace?.workspace ?? null,
     dockWidth: workspace?.width ?? DEFAULT_DOCK_WIDTH,
+    toolbarTrigger:
+      props.kind === 'character' ? workspace?.triggerTarget : undefined,
   });
   const { isDocked } = placement;
   const editor = useNotebookEditor(props);
@@ -78,7 +83,22 @@ export const EntityNotebook = forwardRef<
   const toggleRef = useRef<HTMLButtonElement>(null);
   const openFocusRequested = useRef(false);
   const previousOpen = useRef(isOpen);
-  useImperativeHandle(ref, () => ({ editNote: editor.note.openNoteEditor }));
+  const openNotebook = () => {
+    if (isOpen) return;
+    if (
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+    ) {
+      editor.openerRef.current = document.activeElement;
+    }
+    openFocusRequested.current = true;
+    onToggle();
+  };
+  useImperativeHandle(ref, () => ({
+    open: openNotebook,
+    editNote: editor.note.openNoteEditor,
+    editResource: editor.resources.openResourceEditor,
+  }));
 
   useEffect(() => {
     const closed = previousOpen.current && !isOpen;
@@ -198,13 +218,7 @@ export const EntityNotebook = forwardRef<
         type="button"
         variant={isOpen ? 'secondary' : 'ghost'}
         className="notebook-toggle"
-        onClick={() => {
-          if (isOpen) closeNotebook();
-          else {
-            openFocusRequested.current = true;
-            onToggle();
-          }
-        }}
+        onClick={isOpen ? closeNotebook : openNotebook}
         aria-expanded={isOpen}
         aria-controls={isOpen ? contentId : undefined}
         aria-haspopup={!isDocked ? 'dialog' : undefined}

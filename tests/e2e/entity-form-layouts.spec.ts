@@ -20,6 +20,7 @@ async function checkResponsive(page: Page, editor: Locator, saveLabel: string) {
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport.height);
     await expect(editor.getByRole('button', { name: saveLabel, exact: true })).toBeInViewport();
     await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport();
+    await expect(editor.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
     const body = editor.locator('[data-slot="dialog-body"]');
     expect(await body.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await editor.getByRole('slider', { name: 'Pan Y', exact: true }).scrollIntoViewIfNeeded();
@@ -34,13 +35,17 @@ for (const orientation of orientations) {
     await page.goto('/');
     if (orientation === 'portrait') {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+      const settings = page.getByRole('region', { name: 'Settings', exact: true });
       await settings.getByRole('combobox').filter({ hasText: 'Landscape' }).click();
       await page.getByRole('option', { name: 'Portrait', exact: true }).click();
-      await settings.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
     }
     await page.getByRole('button', { name: /add your first game/i }).click();
     let editor = page.getByRole('dialog', { name: 'Add New Game', exact: true });
+    const gameTitle = editor.getByRole('heading', { name: 'Add New Game', exact: true });
+    await expect(gameTitle).toBeFocused();
+    await expect(gameTitle).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
     await expect(editor.getByLabel('Game Name')).toBeFocused();
     await editor.getByLabel('Game Name').fill('Studio fighter');
     await editor.getByRole('button', { name: 'NRS', exact: true }).click();
@@ -54,6 +59,7 @@ for (const orientation of orientations) {
     await page.setViewportSize(viewports[0]);
     await page.getByRole('button', { name: `Edit Studio fighter`, exact: true }).click();
     editor = page.getByRole('dialog', { name: 'Edit Game', exact: true });
+    await expect(editor.getByRole('heading', { name: 'Edit Game', exact: true }).getByText('//')).toBeVisible();
     await expect(editor.getByLabel('Game notes (optional)')).toHaveValue('Game **strategy**');
     await expect(editor.getByRole('slider', { name: 'Zoom', exact: true })).toHaveAttribute('aria-valuenow', '200');
     await expect(editor.getByRole('switch', { name: 'Fill frame' })).toHaveAttribute('aria-checked', 'false');
@@ -62,8 +68,22 @@ for (const orientation of orientations) {
     await page.locator('h3', { hasText: `Studio fighter` }).click();
     await page.getByRole('button', { name: 'Add Character', exact: true }).click();
     editor = page.getByRole('dialog');
+    const characterTitle = editor.getByRole('heading', { name: 'Add Character to Studio fighter', exact: true });
+    await expect(characterTitle).toContainText('//');
+    await expect(characterTitle).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(editor.getByLabel('Character Name')).toBeFocused();
     await editor.getByLabel('Character Name').fill('Ryu');
+    const search = editor.getByRole('button', { name: 'Search Online', exact: true });
+    await search.click();
+    const picker = page.getByRole('dialog', { name: 'Search Character Images', exact: true });
+    const pickerTitle = picker.getByRole('heading', { name: 'Search Character Images', exact: true });
+    await expect(pickerTitle).toContainText('//');
+    await expect(pickerTitle).toBeFocused();
+    await expect(picker.getByText('Choose an image to preview it in the editor before saving.', { exact: true })).toBeVisible();
+    await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect(editor.getByLabel('Character Name')).toHaveValue('Ryu');
     await editor.getByLabel('Notes (optional)', { exact: true }).fill('Character **strategy**');
     // The bundled character placeholder contains AVIF data despite its .jpg
     // extension. Use the verified JPEG to exercise the supported upload path.
@@ -77,6 +97,7 @@ for (const orientation of orientations) {
     await page.setViewportSize(viewports[0]);
     await page.getByRole('button', { name: 'Edit Ryu', exact: true }).click();
     editor = page.getByRole('dialog', { name: 'Edit Character', exact: true });
+    await expect(editor.getByRole('heading', { name: 'Edit Character', exact: true })).toContainText('//');
     await expect(editor.getByLabel('Notes (optional)', { exact: true })).toHaveValue('Character **strategy**');
     await expect(editor.getByRole('slider', { name: 'Zoom', exact: true })).toHaveAttribute('aria-valuenow', '200');
     await editor.getByRole('button', { name: 'Remove image', exact: true }).click();

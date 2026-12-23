@@ -178,9 +178,8 @@ describe('ComboView', () => {
         combos={mockCombos}
       />,
     );
-    expect(screen.getByText('Ryu')).not.toBeNull();
-    expect(screen.getByText('Street Fighter 6')).not.toBeNull();
-    expect(screen.getByText(/2 combos/)).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Combos' })).not.toBeNull();
+    expect(screen.getByPlaceholderText('Search 2 combos...')).not.toBeNull();
     expect(screen.getByText('BnB Corner')).not.toBeNull();
     expect(screen.getByText('Easy Punish')).not.toBeNull();
     expect(screen.getByText('drive rush').tagName).toBe('STRONG');
@@ -259,8 +258,7 @@ describe('ComboView', () => {
       />,
     );
 
-    await user.click(screen.getByTitle('Filter Combos'));
-    const searchInput = screen.getByPlaceholderText(/search combos/i);
+    const searchInput = screen.getByRole('searchbox', { name: 'Search combos' });
     await user.type(searchInput, 'nonexistent combo xyz');
 
     expect(

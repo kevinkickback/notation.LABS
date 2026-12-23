@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ArtworkPlaceholder } from '@/components/shared/ArtworkPlaceholder';
 import { CoverImage } from '@/components/shared/CoverImage';
 import { useWorkspaceLayout } from '@/components/workbench/WorkspaceFrame';
 import { useSettings } from '@/context/SettingsContext';
@@ -32,10 +33,14 @@ export function useArtworkPreview<Entry extends { id: string }>(
 
 type WorkspaceArtworkProps = Omit<
   ComponentProps<typeof CoverImage>,
-  'frameAspect'
->;
+  'frameAspect' | 'src' | 'className'
+> & { name: string; src?: string };
 
-export function WorkspaceArtwork(image: WorkspaceArtworkProps) {
+export function WorkspaceArtwork({
+  name,
+  src,
+  ...crop
+}: WorkspaceArtworkProps) {
   const { artwork } = useWorkspaceLayout();
   const artworkEnabled = useSettings().showArtworkBackground ?? true;
   const frame = useRef<HTMLDivElement>(null);
@@ -58,12 +63,21 @@ export function WorkspaceArtwork(image: WorkspaceArtworkProps) {
   if (!artwork || !artworkEnabled) return null;
   return createPortal(
     <div className="workspace-artwork" ref={frame}>
-      <CoverImage
-        key={image.src}
-        {...image}
-        frameAspect={aspect}
-        className="workspace-artwork-image absolute inset-0"
-      />
+      {src ? (
+        <CoverImage
+          key={src}
+          src={src}
+          {...crop}
+          frameAspect={aspect}
+          className="workspace-artwork-image absolute inset-0"
+        />
+      ) : (
+        <ArtworkPlaceholder
+          key={name}
+          name={name}
+          className="workspace-artwork-image workspace-artwork-placeholder"
+        />
+      )}
     </div>,
     artwork,
   );

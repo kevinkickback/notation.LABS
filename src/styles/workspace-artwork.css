@@ -21,6 +21,15 @@
   content: "";
 }
 
+.workspace-artwork-placeholder {
+  padding-inline-end: 24%;
+  padding-block-end: 14%;
+}
+
+.workspace-artwork-placeholder span {
+  font-size: clamp(4rem, 18vw, 12rem);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .workspace-artwork-image {
     animation: workspace-artwork-in 220ms ease-out both;

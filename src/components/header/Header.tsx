@@ -16,7 +16,6 @@ import {
   ImportProgressModal,
 } from '@/components/header/ImportDialog';
 import { NotationGuide } from '@/components/header/NotationGuide';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
 import { AppLogo } from '@/components/shared/AppLogo';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,8 +28,17 @@ import { useBackupTransfer } from '@/hooks/useBackupTransfer';
 import type { BackupFilter } from '@/lib/backup/selectionClosure';
 import type { Game } from '@/lib/types';
 
-export function Header({ activeGame }: { activeGame?: Game }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
+export function Header({
+  activeGame,
+  settingsOpen,
+  onOpenSettings,
+}: {
+  activeGame?: Game;
+  settingsOpen: boolean;
+  onOpenSettings: (opener: HTMLElement) => void;
+}) {
+  const mobileMenu = useRef<HTMLButtonElement>(null);
+  const menuDestination = useRef<'settings' | 'export' | null>(null);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [notationGuideOpen, setNotationGuideOpen] = useState(false);
@@ -72,7 +80,7 @@ export function Header({ activeGame }: { activeGame?: Game }) {
   };
 
   return (
-    <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50 w-full">
+    <header className="border-b border-border bg-card/50 backdrop-blur-sm w-full">
       <div className="container mx-auto px-2 py-3 flex flex-wrap items-center justify-between min-w-0 w-full gap-y-2">
         <div className="flex items-center gap-2 min-w-0 flex-shrink-1">
           <AppLogo className="size-10 object-contain flex-shrink-0" />
@@ -117,8 +125,9 @@ export function Header({ activeGame }: { activeGame?: Game }) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setSettingsOpen(true)}
+            onClick={(event) => onOpenSettings(event.currentTarget)}
             aria-label="Settings"
+            aria-current={settingsOpen ? 'page' : undefined}
             className="flex-shrink-0"
           >
             <GearSixIcon className="size-5 sm:size-6" />
@@ -129,13 +138,30 @@ export function Header({ activeGame }: { activeGame?: Game }) {
         <div className="flex sm:hidden items-center">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Open menu">
+              <Button
+                ref={mobileMenu}
+                variant="ghost"
+                size="icon"
+                aria-label="Open menu"
+              >
                 <ListIcon className="size-6" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
               sideOffset={8}
+              onCloseAutoFocus={(event) => {
+                const destination = menuDestination.current;
+                menuDestination.current = null;
+                if (!destination || !mobileMenu.current) return;
+                event.preventDefault();
+                if (destination === 'export') {
+                  mobileMenu.current.focus({ preventScroll: true });
+                  setExportDialogOpen(true);
+                } else {
+                  onOpenSettings(mobileMenu.current);
+                }
+              }}
               className="z-50 min-w-[10rem] rounded-md border bg-popover p-2 shadow-md"
             >
               <DropdownMenuItem asChild>
@@ -149,12 +175,17 @@ export function Header({ activeGame }: { activeGame?: Game }) {
                   <span className="ml-2">Notation Guide</span>
                 </Button>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem
+                asChild
+                disabled={isBusy}
+                onSelect={() => {
+                  menuDestination.current = 'export';
+                }}
+              >
                 <Button
                   variant="ghost"
                   size="icon"
                   disabled={isBusy}
-                  onClick={() => setExportDialogOpen(true)}
                   className="w-full justify-start"
                 >
                   <UploadIcon className="size-5" />
@@ -173,11 +204,16 @@ export function Header({ activeGame }: { activeGame?: Game }) {
                   <span className="ml-2">Import Data</span>
                 </Button>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem
+                asChild
+                onSelect={() => {
+                  if (!settingsOpen) menuDestination.current = 'settings';
+                }}
+              >
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => setSettingsOpen(true)}
+                  aria-current={settingsOpen ? 'page' : undefined}
                   className="w-full justify-start"
                 >
                   <GearSixIcon className="size-5" />
@@ -189,7 +225,6 @@ export function Header({ activeGame }: { activeGame?: Game }) {
         </div>
       </div>
 
-      <SettingsPanel open={settingsOpen} onOpenChange={setSettingsOpen} />
       <ExportDialog
         open={exportDialogOpen}
         onOpenChange={setExportDialogOpen}

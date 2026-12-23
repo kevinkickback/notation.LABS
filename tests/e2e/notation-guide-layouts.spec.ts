@@ -14,8 +14,27 @@ test('keeps the live preview in place while scrolling the Study reference', asyn
   await page.goto('/');
   await page.getByRole('button', { name: 'Notation guide', exact: true }).click();
   const guide = page.getByRole('dialog', { name: 'Combo Notation Guide' });
+  await expect(guide.getByRole('heading', { name: 'Combo Notation Guide' })).toContainText('//');
   const reference = guide.getByRole('region', { name: 'Standard notation reference' });
   const preview = guide.locator('.guide-live-preview');
+  const board = reference.locator('.guide-direction-board');
+  const directions = reference.locator('.guide-directions');
+  const rules = directions.locator('.guide-entries > div');
+  const boardBox = await board.boundingBox();
+  const dragonPunch = rules.nth(3);
+  const reverseDragonPunch = rules.nth(4);
+  const halfCircle = rules.nth(5);
+  await expect(dragonPunch.locator('dt')).toHaveText('623 / dp');
+  await expect(reverseDragonPunch.locator('dt')).toHaveText('421 / rdp');
+  await expect(halfCircle.locator('dt')).toHaveText('41236 / hcf');
+  const lastSideRule = await dragonPunch.boundingBox();
+  const firstBelow = await reverseDragonPunch.boundingBox();
+  const secondBelow = await halfCircle.boundingBox();
+  if (!boardBox || !lastSideRule || !firstBelow || !secondBelow) throw new Error('Direction reference is missing');
+  expect(lastSideRule.x).toBeGreaterThanOrEqual(boardBox.x + boardBox.width);
+  expect(firstBelow.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
+  expect(firstBelow.x).toBeCloseTo(boardBox.x, 0);
+  expect(secondBelow.y).toBe(firstBelow.y);
   const syntax = reference.locator('section').filter({
     has: page.getByRole('heading', { name: 'Standard Supported Syntax' }),
   });
@@ -23,6 +42,11 @@ test('keeps the live preview in place while scrolling the Study reference', asyn
   const secondTerm = await syntax.locator('dt').nth(1).boundingBox();
   expect(secondTerm?.y).toBe(firstTerm?.y);
   expect(secondTerm?.x).toBeGreaterThan(firstTerm?.x ?? 0);
+  expect(firstBelow.x).toBeCloseTo(firstTerm?.x ?? 0, 0);
+  expect(secondBelow.x).toBeCloseTo(secondTerm?.x ?? 0, 0);
+  const directionsBox = await directions.boundingBox();
+  const continuationBox = await directions.locator('.guide-direction-continuation').boundingBox();
+  expect(continuationBox?.width).toBe(directionsBox?.width);
 
   const initialBox = await preview.boundingBox();
   const input = guide.getByRole('textbox', { name: 'Notation', exact: true });
@@ -34,6 +58,7 @@ test('keeps the live preview in place while scrolling the Study reference', asyn
   await page.keyboard.press('End');
   await expect.poll(() => reference.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await expect(reference.getByRole('button', { name: /^Try / }).last()).toBeInViewport();
+  await expect(board).not.toBeInViewport();
   await expect(input).toHaveValue('5L > 5M xx 236H |> j.L');
   expect(await preview.locator('[aria-live="polite"]').textContent()).toBe(initialOutput);
   expect(await preview.boundingBox()).toEqual(initialBox);
@@ -64,6 +89,19 @@ test('Study keeps every profile readable and examples usable at every breakpoint
       const workspace = guide.locator('.guide-workspace');
       expect(await workspace.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       expect(await reference.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+      if (viewport.width <= 375) {
+        const rules = reference.locator('.guide-directions dt');
+        const first = await rules.nth(0).boundingBox();
+        const next = await rules.nth(1).boundingBox();
+        expect(next?.x).toBe(first?.x);
+        expect(next?.y).toBeGreaterThan(first?.y ?? 0);
+        if (profile === 'Standard / Numpad') {
+          const reverseDragonPunch = await rules.nth(4).boundingBox();
+          const halfCircle = await rules.nth(5).boundingBox();
+          expect(halfCircle?.x).toBe(reverseDragonPunch?.x);
+          expect(halfCircle?.y).toBeGreaterThan(reverseDragonPunch?.y ?? 0);
+        }
+      }
       const example = reference.getByRole('button', { name: /^Try / }).last();
       const notation = (await example.getAttribute('aria-label'))?.slice(4);
       await example.click();

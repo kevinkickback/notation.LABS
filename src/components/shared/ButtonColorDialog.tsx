@@ -1,32 +1,24 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ColorPickerRow } from '@/components/ui/ColorPickerRow';
 import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { updateGame } from '@/lib/application/gameCommands';
+import { useSettings } from '@/context/SettingsContext';
+import {
+  type UpdateGameInput,
+  updateGame,
+} from '@/lib/application/gameCommands';
+import { DEFAULT_BUTTON_PALETTE } from '@/lib/defaults';
+import { reportError } from '@/lib/errors';
 import { notify } from '@/lib/notifications';
 import type { Game } from '@/lib/types';
-
-const DEFAULT_BTN_PALETTE = [
-  '#e53e3e',
-  '#dd6b20',
-  '#d69e2e',
-  '#38a169',
-  '#319795',
-  '#3182ce',
-  '#5a67d8',
-  '#805ad5',
-  '#d53f8c',
-  '#718096',
-];
 
 interface ButtonColorDialogProps {
   open: boolean;
@@ -39,109 +31,153 @@ export function ButtonColorDialog({
   onOpenChange,
   game,
 }: ButtonColorDialogProps) {
-  const [tempButtonLayout, setTempButtonLayout] = useState<string[]>([]);
-  const [tempGameColors, setTempGameColors] = useState<Record<string, string>>(
-    {},
-  );
+  const { notationColors } = useSettings();
+  const [baseline, setBaseline] = useState<{
+    gameId: string;
+    colors: Map<string, string | undefined>;
+  }>();
   const [newButtonName, setNewButtonName] = useState('');
-
+  const newButtonId = useId();
   useEffect(() => {
-    if (open) {
-      const layout = [...game.buttonLayout];
-      const initial: Record<string, string> = {};
-      layout.forEach((btn, i) => {
-        initial[btn] =
-          game.buttonColors?.[btn] ||
-          DEFAULT_BTN_PALETTE[i % DEFAULT_BTN_PALETTE.length];
+    if (!open) {
+      setBaseline(undefined);
+    } else if (baseline?.gameId !== game.id) {
+      const storedColors = new Map(Object.entries(game.buttonColors ?? {}));
+      setBaseline({
+        gameId: game.id,
+        colors: new Map(
+          game.buttonLayout.map((button) => [button, storedColors.get(button)]),
+        ),
       });
-      setTempButtonLayout(layout);
-      setTempGameColors(initial);
       setNewButtonName('');
     }
-  }, [open, game]);
+  }, [open, game, baseline]);
 
-  const handleSave = async () => {
+  const changeGame = async (
+    change: (current: Game) => UpdateGameInput | undefined,
+  ) => {
     try {
-      const colorsToSave: Record<string, string> = {};
-      tempButtonLayout.forEach((btn, i) => {
-        colorsToSave[btn] =
-          tempGameColors[btn] ||
-          DEFAULT_BTN_PALETTE[i % DEFAULT_BTN_PALETTE.length];
-      });
-      await updateGame(game.id, {
-        buttonLayout: tempButtonLayout,
-        buttonColors: colorsToSave,
-      });
-      notify.success('Button colors updated');
-      onOpenChange(false);
-    } catch {
-      notify.error('Failed to update colors');
+      await updateGame(game.id, change);
+    } catch (error) {
+      reportError('ButtonColorDialog.updateGame', error);
+      notify.error('Could not save game button changes. Please try again.');
     }
   };
 
+  const resetColor = (button: string) => {
+    if (baseline?.gameId !== game.id || !baseline.colors.has(button)) return;
+    const originalColor = baseline.colors.get(button);
+    void changeGame(({ buttonLayout, buttonColors }) => {
+      if (!buttonLayout.includes(button)) return;
+      const colors = new Map(Object.entries(buttonColors ?? {}));
+      if (colors.get(button) === originalColor) return;
+      if (originalColor === undefined) colors.delete(button);
+      else colors.set(button, originalColor);
+      return { buttonColors: Object.fromEntries(colors) };
+    });
+  };
+
+  const name = newButtonName.trim();
+  const canAdd = Boolean(name) && !game.buttonLayout.includes(name);
   const addButton = () => {
-    const name = newButtonName.trim();
-    if (name && !tempButtonLayout.includes(name)) {
-      const i = tempButtonLayout.length;
-      setTempButtonLayout((prev) => [...prev, name]);
-      setTempGameColors((prev) => ({
-        ...prev,
-        [name]: DEFAULT_BTN_PALETTE[i % DEFAULT_BTN_PALETTE.length],
-      }));
-      setNewButtonName('');
-    }
+    if (!canAdd) return;
+    setNewButtonName('');
+    void changeGame(({ buttonLayout, buttonColors }) =>
+      buttonLayout.includes(name)
+        ? undefined
+        : {
+            buttonLayout: [...buttonLayout, name],
+            buttonColors: {
+              ...buttonColors,
+              [name]:
+                DEFAULT_BUTTON_PALETTE[
+                  buttonLayout.length % DEFAULT_BUTTON_PALETTE.length
+                ],
+            },
+          },
+    );
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex flex-col overflow-hidden">
-        <DialogHeader className="shrink-0 border-b border-border pb-4 pr-6">
-          <DialogTitle>Button Colors — {game.name}</DialogTitle>
+      <DialogContent
+        className="flex max-w-[605px] flex-col overflow-hidden"
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle accented className="wrap-anywhere">
+            Button Colors — {game.name}
+          </DialogTitle>
         </DialogHeader>
-        <DialogBody className="-mr-2 pr-2">
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3 pt-2">
-            {tempButtonLayout.map((btn) => (
+        <DialogBody
+          role="region"
+          aria-label="Game button colors"
+          tabIndex={0}
+          className="-mx-1 px-1 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            {game.buttonLayout.map((btn) => (
               <ColorPickerRow
                 key={btn}
                 label={btn}
-                value={tempGameColors[btn] || '#808080'}
+                value={game.buttonColors?.[btn] || notationColors.direction}
+                onReset={() => resetColor(btn)}
+                resetDisabled={
+                  baseline?.gameId !== game.id ||
+                  !baseline.colors.has(btn) ||
+                  baseline.colors.get(btn) === game.buttonColors?.[btn]
+                }
                 onChange={(hex) =>
-                  setTempGameColors((prev) => ({ ...prev, [btn]: hex }))
+                  void changeGame(({ buttonLayout, buttonColors }) =>
+                    buttonLayout.includes(btn) && buttonColors?.[btn] !== hex
+                      ? { buttonColors: { ...buttonColors, [btn]: hex } }
+                      : undefined,
+                  )
                 }
                 onRemove={() =>
-                  setTempButtonLayout((prev) => prev.filter((b) => b !== btn))
+                  void changeGame(({ buttonLayout, buttonColors }) => {
+                    if (!buttonLayout.includes(btn)) return;
+                    const colors = { ...buttonColors };
+                    delete colors[btn];
+                    return {
+                      buttonLayout: buttonLayout.filter(
+                        (button) => button !== btn,
+                      ),
+                      buttonColors: colors,
+                    };
+                  })
                 }
               />
             ))}
           </div>
-          <div className="mt-3 flex gap-2 border-t border-border pt-3">
-            <Input
-              placeholder="Button name (e.g. LP)"
-              value={newButtonName}
-              onChange={(e) => setNewButtonName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') addButton();
-              }}
-              className="h-8 text-sm"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={addButton}
-            >
-              <PlusIcon className="w-4 h-4 mr-1" weight="bold" />
-              Add
-            </Button>
-          </div>
         </DialogBody>
-        <DialogFooter className="shrink-0 border-t border-border pt-4">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+        <form
+          className="flex shrink-0 items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            addButton();
+          }}
+        >
+          <label htmlFor={newButtonId} className="sr-only">
+            Button name
+          </label>
+          <Input
+            id={newButtonId}
+            placeholder="Button name (e.g. LP)"
+            value={newButtonName}
+            onChange={(e) => setNewButtonName(e.target.value)}
+            className="min-w-0"
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            className="shrink-0"
+            disabled={!canAdd}
+          >
+            <PlusIcon className="w-4 h-4 mr-1" weight="bold" />
+            Add
           </Button>
-          <Button onClick={handleSave}>Apply</Button>
-        </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
