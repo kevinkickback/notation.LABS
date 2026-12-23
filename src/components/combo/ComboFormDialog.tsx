@@ -87,7 +87,7 @@ export function ComboFormDialog({
   const notationProfile = game.notationProfile ?? 'standard';
   const showButtonIcons = displayMode === 'visual-icons';
   const tekkenAccent =
-    showButtonIcons && notationProfile === 'tekken'
+    notationProfile === 'tekken'
       ? getAccentAppearance(accentColor).background
       : undefined;
   const [draft, setDraft] = useState(() => createComboDraft());
@@ -355,15 +355,17 @@ export function ComboFormDialog({
                     <div className="flex w-max max-w-full flex-wrap items-center gap-1.5">
                       {game.buttonLayout.map((button) => {
                         const iconLabel = button.toUpperCase();
-                        const color = getTokenColor(
-                          {
-                            type: 'button',
-                            value: iconLabel,
-                            rawValue: button,
-                          },
-                          notationColors,
-                          game.buttonColors,
-                        );
+                        const color =
+                          tekkenAccent ??
+                          getTokenColor(
+                            {
+                              type: 'button',
+                              value: iconLabel,
+                              rawValue: button,
+                            },
+                            notationColors,
+                            game.buttonColors,
+                          );
 
                         return (
                           <span

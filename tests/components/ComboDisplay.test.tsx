@@ -613,24 +613,30 @@ describe('ComboDisplay', () => {
             name: 'Tekken',
             notationProfile: 'tekken',
             buttonLayout: ['1', '2', '3', '4', 'X'],
+            buttonColors: { '1': '#b01020', '2': '#010abc', X: '#ab1234' },
             createdAt: 1,
             updatedAt: 1,
         };
         const tokens = parseComboNotation('1+2 > 3+4 > X', game.buttonLayout, { profile: 'tekken' });
-        render(<ComboDisplay tokens={tokens} game={game} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} />);
+        const { rerender } = render(<ComboDisplay tokens={tokens} game={game} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} />);
         const labels = ['Button 1, Left Punch', 'Button 2, Right Punch', 'Button 3, Left Kick', 'Button 4, Right Kick'];
         const assets = labels.map(name => screen.getByRole('img', { name }).querySelector('image')?.getAttribute('href'));
         expect(assets.every(source => source && /(?:data:image\/svg\+xml|\.svg)/.test(source))).toBe(true);
         expect(new Set(assets).size).toBe(4);
         for (const label of labels) {
             const button = screen.getByRole('img', { name: label });
-            expect(button.getAttribute('width')).toBe('38');
-            expect(button.querySelector('circle[stroke="currentColor"]')).not.toBeNull();
+            expect(button.getAttribute('width')).toBe('30');
+            expect(button.querySelector('circle, rect, path')).toBeNull();
             const svg = decodeURIComponent(button.querySelector('image')?.getAttribute('href') ?? '');
             expect(svg).toContain('stop-color:#35d07f');
             expect(svg).toContain('fill:#e8e8e8');
         }
-        expect(screen.getByRole('img', { name: 'Button X' }).tagName.toLowerCase()).toBe('svg');
+        expect(screen.getByRole('img', { name: 'Button X' }).getAttribute('style')).toContain('#35d07f');
+
+        rerender(<ComboDisplay tokens={tokens} game={game} mode="colored-text" />);
+        for (const label of ['1', '2', '3', '4', 'X']) {
+            expect(screen.getByText(label, { exact: true }).getAttribute('style')).toContain('#35d07f');
+        }
     });
 
     it('applies NRS hold annotations to preceding directions and buttons', () => {

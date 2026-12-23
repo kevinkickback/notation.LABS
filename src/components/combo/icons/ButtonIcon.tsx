@@ -29,14 +29,22 @@ export function ButtonIcon({
     notationProfile === 'tekken'
       ? getTekkenButtonIcon(button, accentColor)
       : undefined;
-  const renderedSize = image ? Math.round(size * 1.25) : size;
   const svgProps = {
-    width: renderedSize,
-    height: renderedSize,
+    width: size,
+    height: size,
     viewBox: '0 0 36 36',
     className,
     style: { color: readableColor(color) },
   };
+
+  if (image) {
+    return (
+      <svg {...svgProps} role="img" aria-labelledby={titleId}>
+        <title id={titleId}>{label ?? `Button ${button}`}</title>
+        <image href={image} width="36" height="36" />
+      </svg>
+    );
+  }
 
   return (
     <svg {...svgProps} role="img" aria-labelledby={titleId}>
@@ -104,22 +112,18 @@ export function ButtonIcon({
         </>
       )}
 
-      {image ? (
-        <image href={image} x="6" y="6" width="24" height="24" />
-      ) : (
-        <text
-          x="18"
-          y="18"
-          textAnchor="middle"
-          dominantBaseline="middle"
-          fontSize="14"
-          fontWeight="700"
-          fill="currentColor"
-          stroke="none"
-        >
-          {button}
-        </text>
-      )}
+      <text
+        x="18"
+        y="18"
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize="14"
+        fontWeight="700"
+        fill="currentColor"
+        stroke="none"
+      >
+        {button}
+      </text>
     </svg>
   );
 }

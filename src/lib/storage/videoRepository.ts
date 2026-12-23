@@ -10,10 +10,7 @@ import type { Combo } from '@/lib/types';
 import { collectUnusedPayloads } from './backupSessionRepository';
 import { type DemoVideo, db, type MediaPayload } from './database';
 import { generateId, toUniqueIds } from './repositoryUtils';
-import {
-  getCanonicalLocalVideoId,
-  sanitizeCanonicalVideoReference,
-} from './videoReferences';
+import { getCanonicalLocalVideoId } from './videoReferences';
 
 export function getLocalVideoId(demoUrl?: string): string | null {
   return getCanonicalLocalVideoId(demoUrl);
@@ -179,15 +176,6 @@ export async function readVideoPayload(
     mimeType: reference.mimeType,
     data: payload.data,
   };
-}
-
-export function sanitizeCombosLocalVideos(
-  combos: Combo[],
-  availableVideoIds: Set<string>,
-): Combo[] {
-  return combos.map((combo) =>
-    sanitizeCanonicalVideoReference(combo, availableVideoIds),
-  );
 }
 
 export const videoRepository = {

@@ -441,7 +441,7 @@ test.describe('Core E2E Flows', () => {
       }
       if (profileCase.profile === 'Tekken') {
         const attack = page.getByRole('img', { name: 'Button 2, Right Punch' }).first();
-        await expect(attack).toHaveAttribute('width', '38');
+        await expect(attack).toHaveAttribute('width', '30');
         await page.evaluate(async () => {
           const path = '/src/lib/storage/indexedDbStorage.ts';
           const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
@@ -449,13 +449,13 @@ test.describe('Core E2E Flows', () => {
         });
         const glyph = attack.locator('image');
         await expect(glyph).toHaveAttribute('href', /%2335d07f/);
-        await expect(attack.locator('circle[stroke="currentColor"]')).toBeVisible();
+        await expect(attack.locator('circle, rect, path')).toHaveCount(0);
         await page.getByRole('button', { name: 'Edit combo', exact: true }).click();
         const editor = page.getByRole('dialog', { name: /edit combo for/i });
         const buttons = editor.getByText('Available buttons:', { exact: true }).locator('..');
         const reference = buttons.getByRole('img', { name: 'Button 2, Right Punch', exact: true });
         await expect(reference.locator('image')).toHaveAttribute('href', /%2335d07f/);
-        await expect(reference.locator('circle[stroke="currentColor"]')).toBeVisible();
+        await expect(reference.locator('circle, rect, path')).toHaveCount(0);
         await expect(buttons.getByText('2', { exact: true })).toBeVisible();
         await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
         const colors = await glyph.evaluate(async element => {

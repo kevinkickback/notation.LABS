@@ -80,6 +80,7 @@ export function ColorCustomization() {
     attempt,
   );
   const game = games?.find(({ id }) => id === selectedGameId) ?? games?.[0];
+  const usesButtonColors = game?.notationProfile !== 'tekken';
 
   const changeGame = async (
     change: (current: Game) => UpdateGameInput | undefined,
@@ -97,18 +98,20 @@ export function ColorCustomization() {
     const name = newButtonName.trim();
     if (!game || !name || game.buttonLayout.includes(name)) return;
     setNewButtonName('');
-    void changeGame(({ buttonLayout, buttonColors }) =>
+    void changeGame(({ buttonLayout, buttonColors, notationProfile }) =>
       buttonLayout.includes(name)
         ? undefined
         : {
             buttonLayout: [...buttonLayout, name],
-            buttonColors: {
-              ...buttonColors,
-              [name]:
-                DEFAULT_BUTTON_PALETTE[
-                  buttonLayout.length % DEFAULT_BUTTON_PALETTE.length
-                ],
-            },
+            ...(notationProfile !== 'tekken' && {
+              buttonColors: {
+                ...buttonColors,
+                [name]:
+                  DEFAULT_BUTTON_PALETTE[
+                    buttonLayout.length % DEFAULT_BUTTON_PALETTE.length
+                  ],
+              },
+            }),
           },
     );
   };
@@ -116,14 +119,18 @@ export function ColorCustomization() {
   const resetColors = async () => {
     if (!(await setSetting('notationColors', DEFAULT_SETTINGS.notationColors)))
       return;
-    await changeGame(({ buttonLayout }) => ({
-      buttonColors: Object.fromEntries(
-        buttonLayout.map((button, index) => [
-          button,
-          DEFAULT_BUTTON_PALETTE[index % DEFAULT_BUTTON_PALETTE.length],
-        ]),
-      ),
-    }));
+    await changeGame(({ buttonLayout, notationProfile }) =>
+      notationProfile === 'tekken'
+        ? undefined
+        : {
+            buttonColors: Object.fromEntries(
+              buttonLayout.map((button, index) => [
+                button,
+                DEFAULT_BUTTON_PALETTE[index % DEFAULT_BUTTON_PALETTE.length],
+              ]),
+            ),
+          },
+    );
   };
 
   return (
@@ -199,30 +206,34 @@ export function ColorCustomization() {
           {game && (
             <div key={game.id} className="grid gap-4 pt-2">
               <p className="text-sm text-muted-foreground">
-                Button colors also apply to paired motions and modifiers.
+                {usesButtonColors
+                  ? 'Button colors also apply to paired motions and modifiers.'
+                  : 'Tekken buttons use your app accent color.'}
               </p>
               {game.buttonLayout.map((button) => (
                 <div key={button} className="flex items-center gap-2 sm:gap-4">
                   <span className="min-w-0 flex-1 break-words text-sm font-medium">
                     {button} Button
                   </span>
-                  <ColorField
-                    label={`${button} button color`}
-                    color={game.buttonColors?.[button] || '#3b82f6'}
-                    onChange={(color) => {
-                      void changeGame(({ buttonLayout, buttonColors }) =>
-                        buttonLayout.includes(button) &&
-                        buttonColors?.[button] !== color
-                          ? {
-                              buttonColors: {
-                                ...buttonColors,
-                                [button]: color,
-                              },
-                            }
-                          : undefined,
-                      );
-                    }}
-                  />
+                  {usesButtonColors && (
+                    <ColorField
+                      label={`${button} button color`}
+                      color={game.buttonColors?.[button] || '#3b82f6'}
+                      onChange={(color) => {
+                        void changeGame(({ buttonLayout, buttonColors }) =>
+                          buttonLayout.includes(button) &&
+                          buttonColors?.[button] !== color
+                            ? {
+                                buttonColors: {
+                                  ...buttonColors,
+                                  [button]: color,
+                                },
+                              }
+                            : undefined,
+                        );
+                      }}
+                    />
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"

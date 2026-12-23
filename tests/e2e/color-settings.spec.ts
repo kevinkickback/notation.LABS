@@ -44,3 +44,46 @@ test('saves separator colors and game button edits without Apply', async ({ page
   await expect(light).not.toHaveValue('#abcdef');
   await expect(separator).not.toHaveValue('#445566');
 });
+
+test('uses the accent for Tekken attacks and keeps the button layout editable', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'No Games Yet' })).toBeVisible();
+  await page.evaluate(async () => {
+    const path = '/src/lib/storage/indexedDbStorage.ts';
+    const commandsPath = '/src/lib/application/comboCommands.ts';
+    const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+    const { createCombo } = await import(/* @vite-ignore */ commandsPath) as typeof import('../../src/lib/application/comboCommands');
+    await indexedDbStorage.settings.update({ accentColor: '#2b9944', displayMode: 'visual-icons', iconStyle: 'round' });
+    const gameId = await indexedDbStorage.games.add({ name: 'Tekken fixture', notationProfile: 'tekken', buttonLayout: ['1', '2', '3', '4'], buttonColors: { '1': '#881122' } });
+    const characterId = await indexedDbStorage.characters.add({ gameId, name: 'Tekken fighter' });
+    await createCombo({ characterId, name: 'Tekken route', notation: '1+2', tags: [] });
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Edit Tekken fixture', exact: true }).click();
+  const editGame = page.getByRole('dialog', { name: 'Edit Game', exact: true });
+  await expect(editGame.getByRole('textbox', { name: /Button Layout/ })).toHaveValue('1, 2, 3, 4');
+  await expect(editGame.getByRole('textbox', { name: 'Hex color for 1', exact: true })).toHaveCount(0);
+  await editGame.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
+  await settings.getByRole('tab', { name: 'Colors' }).click();
+  await expect(settings.getByText('Tekken buttons use your app accent color.', { exact: true })).toBeVisible();
+  await expect(settings.getByRole('textbox', { name: '1 button color hex', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+  await page.getByRole('heading', { name: 'Tekken fixture', exact: true }).click();
+  await page.getByRole('heading', { name: 'Tekken fighter', exact: true }).click();
+  const attack = page.getByRole('img', { name: 'Button 1, Left Punch', exact: true });
+  await expect(attack.locator('image')).toHaveAttribute('href', /stop-color%3A%232b9944/);
+  await expect(attack.locator('circle, rect, path')).toHaveCount(0);
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit Game Buttons', exact: true }).click();
+  const buttons = page.getByRole('dialog', { name: 'Game Buttons — Tekken fixture', exact: true });
+  await expect(buttons.getByRole('textbox', { name: 'Hex color for 1', exact: true })).toHaveCount(0);
+  await buttons.getByRole('textbox', { name: 'Button name', exact: true }).fill('X');
+  await buttons.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(buttons.getByRole('button', { name: 'Remove X', exact: true })).toBeVisible();
+});

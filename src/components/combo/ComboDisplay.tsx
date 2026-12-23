@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from '@/lib/defaults';
 import {
   getButtonAccessibilityLabel,
   getMechanicAccessibilityLabel,
+  getNotationProfileDefinition,
 } from '@/lib/notationProfiles';
 import type {
   ComboToken,
@@ -86,11 +87,21 @@ export function ComboDisplay({
     (iconSeparatorStyle ?? settings.iconSeparatorStyle) === 'connected';
   const tekkenAccent = useMemo(
     () =>
-      notationProfile === 'tekken' && mode === 'visual-icons'
+      notationProfile === 'tekken'
         ? getAccentAppearance(settings.accentColor).background
         : undefined,
-    [notationProfile, mode, settings.accentColor],
+    [notationProfile, settings.accentColor],
   );
+  const buttonColors = useMemo(() => {
+    if (!tekkenAccent) return game?.buttonColors;
+    const buttons = [
+      ...getNotationProfileDefinition('tekken').defaultButtons,
+      ...(game?.buttonLayout ?? []),
+    ];
+    return Object.fromEntries(
+      buttons.map((button) => [button.toUpperCase(), tekkenAccent]),
+    );
+  }, [game?.buttonColors, game?.buttonLayout, tekkenAccent]);
   // Tekken 8 uses commas within moves when an explicit move boundary is present.
   const tekkenCommasAreInternal =
     notationProfile === 'tekken' &&
@@ -115,8 +126,8 @@ export function ComboDisplay({
     [tokens],
   );
   const groups = useMemo(
-    () => groupTokensWithButtons(tokens, colors, game?.buttonColors),
-    [tokens, colors, game?.buttonColors],
+    () => groupTokensWithButtons(tokens, colors, buttonColors),
+    [tokens, colors, buttonColors],
   );
   const indexedGroups = useMemo(() => {
     let flatIdx = 0;
@@ -145,7 +156,7 @@ export function ComboDisplay({
         !isTekkenNeutral &&
         groupColor
         ? groupColor
-        : getTokenColor(token, colors, game?.buttonColors),
+        : getTokenColor(token, colors, buttonColors),
     );
 
     if (token.type === 'repeat-start') {
@@ -254,7 +265,7 @@ export function ComboDisplay({
         !isTekkenNeutral &&
         groupColor
         ? groupColor
-        : getTokenColor(token, colors, game?.buttonColors),
+        : getTokenColor(token, colors, buttonColors),
     );
 
     if (token.type === 'repeat-start') {

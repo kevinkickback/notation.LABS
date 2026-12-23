@@ -38,8 +38,6 @@ import tapJoystickUpUrl from '@/assets/motion-icons/joystick/tap/up.svg?url';
 import tapJoystickUpBackUrl from '@/assets/motion-icons/joystick/tap/up-back.svg?url';
 import tapJoystickUpForwardUrl from '@/assets/motion-icons/joystick/tap/up-forward.svg?url';
 
-import { TEKKEN_BUTTON_ICONS } from './tekkenButtonIcons';
-
 const ARROW_ICON_MAP: Readonly<Record<string, string>> = {
   '1': tapDownBackUrl,
   '2': tapDownUrl,
@@ -73,10 +71,6 @@ const ARROW_ICON_MAP: Readonly<Record<string, string>> = {
   DB: holdDownBackUrl,
   UF: holdUpForwardUrl,
   UB: holdUpBackUrl,
-  '1b': TEKKEN_BUTTON_ICONS['1'],
-  '2b': TEKKEN_BUTTON_ICONS['2'],
-  '3b': TEKKEN_BUTTON_ICONS['3'],
-  '4b': TEKKEN_BUTTON_ICONS['4'],
 };
 
 const HOLD_ARROW_ICON_MAP: Readonly<Record<string, string>> = {
