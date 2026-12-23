@@ -71,9 +71,11 @@ test('keeps a comma-containing tag intact when editing and reloading a combo', a
   const previewButton = editor.getByRole('region', { name: 'Combo preview', exact: true }).getByText('A', { exact: true });
   await expect(buttonReference).toHaveCSS('color', await previewButton.evaluate(element => getComputedStyle(element).color));
   await expect(editor.getByRole('img', { name: 'Button A', exact: true }).locator('circle[stroke="currentColor"]')).toBeVisible();
-  const labelBox = await referenceLabel.boundingBox();
-  const firstButton = await editor.getByRole('img', { name: 'Button A', exact: true }).boundingBox();
-  expect(firstButton?.y ?? 0).toBeGreaterThan((labelBox?.y ?? Infinity) + (labelBox?.height ?? 0));
+  await expect.poll(() => referenceLabel.evaluate(label => {
+    const firstButton = label.nextElementSibling?.querySelector('[role="img"]');
+    if (!firstButton) return Number.NEGATIVE_INFINITY;
+    return firstButton.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+  })).toBeGreaterThan(0);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(editor.getByText('rock,paper', { exact: true })).toBeVisible();
   await editor.getByLabel('Combo Name', { exact: true }).fill('Updated tag route');
