@@ -50,9 +50,11 @@ jobs:
       - name: Fetch published release tags
         shell: bash
         run: |
+          set -o pipefail
           mkdir -p release-metadata
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+            | LC_ALL=C sort -u \
             > release-metadata/published-tags.txt
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -69,11 +71,13 @@ jobs:
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Preserve validated release notes
+      - name: Preserve validated release notes and tags
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-notes
-          path: release-metadata/release-notes.md
+          path: |
+            release-metadata/release-notes.md
+            release-metadata/published-tags.txt
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -229,7 +233,7 @@ jobs:
       INITIAL_TAG_STATE: ${{ needs.release-state.outputs.initial_tag_state }}
       INITIAL_TAG_SHA: ${{ needs.release-state.outputs.initial_tag_sha }}
     steps:
-      - name: Download validated release notes
+      - name: Download validated release notes and tags
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: release-notes
@@ -300,6 +304,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -o pipefail
+
           lookup_releases() {
             local output
             if output="$(gh api --paginate \
@@ -349,6 +355,24 @@ jobs:
             fi
           }
 
+          assert_published_versions_unchanged() {
+            local current_tags
+            current_tags="$(mktemp)"
+            if ! gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+              | LC_ALL=C sort -u > "$current_tags"; then
+              echo "Could not re-check published stable releases; refusing to continue." >&2
+              rm -f "$current_tags"
+              exit 1
+            fi
+            if ! diff -u release-metadata/published-tags.txt "$current_tags"; then
+              echo "Published stable releases changed while artifacts were building; run the release again." >&2
+              rm -f "$current_tags"
+              exit 1
+            fi
+            rm -f "$current_tags"
+          }
+
           assert_current_main
           assert_no_releases
 
@@ -382,11 +406,13 @@ jobs:
           if [[ "$tag_found" != "true" ]]; then
             # Creating a new ref is atomic: a concurrent tag wins and this
             # request fails without moving any existing tag.
+            assert_published_versions_unchanged
             assert_current_main
             gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
               -f ref="refs/tags/$RELEASE_TAG" -f sha="$SOURCE_SHA"
           fi
 
+          assert_published_versions_unchanged
           assert_current_main
           assert_no_releases
           if ! current_tag_sha="$(lookup_tag_sha)" || [[ "$current_tag_sha" != "$SOURCE_SHA" ]]; then

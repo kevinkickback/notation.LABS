@@ -117,6 +117,32 @@ describe('workflow policy', () => {
     }
   });
 
+  test('rechecks normalized published stable tags before creating a tag or draft', async () => {
+    const workflow = await readWorkflow('release.yml');
+    const initialSnapshot = workflow.slice(
+      workflow.indexOf('Fetch published release tags'),
+      workflow.indexOf('Validate release version and changelog'),
+    );
+    const savedMetadata = workflow.slice(
+      workflow.indexOf('Preserve validated release notes and tags'),
+      workflow.indexOf('\n  release-state:'),
+    );
+    const draftStep = workflow.slice(
+      workflow.indexOf('Create draft from completed artifacts'),
+      workflow.indexOf('\n  verify-release:'),
+    );
+    for (const step of [initialSnapshot, draftStep]) {
+      expect(step).toContain('set -o pipefail');
+      expect(step).toContain('select(.draft == false and .prerelease == false)');
+      expect(step).toContain('LC_ALL=C sort -u');
+    }
+    expect(savedMetadata).toContain('release-metadata/published-tags.txt');
+    expect(draftStep).toContain('if ! diff -u release-metadata/published-tags.txt "$current_tags"');
+    expect(draftStep).toMatch(/assert_published_versions_unchanged\s+assert_current_main\s+gh api --method POST/);
+    expect(draftStep).toMatch(/assert_published_versions_unchanged\s+assert_current_main\s+assert_no_releases\s+if ! current_tag_sha=/);
+    expect(draftStep.indexOf('if ! current_tag_sha=')).toBeLessThan(draftStep.indexOf('gh release create'));
+  });
+
   test('pins every official action to an immutable commit', async () => {
     const workflows = await Promise.all(['ci.yml', 'release.yml'].map(readWorkflow));
     const actionUses = workflows.flatMap((workflow) =>
