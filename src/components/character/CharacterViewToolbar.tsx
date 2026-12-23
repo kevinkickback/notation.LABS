@@ -1,15 +1,12 @@
 import {
   CaretDownIcon,
   CheckSquareIcon,
-  DotsThreeIcon,
-  ListIcon,
-  MagnifyingGlassIcon,
   PaletteIcon,
   PlusIcon,
-  SquaresFourIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
-import { CardSizeSlider } from '@/components/shared/CardSizeSlider';
+import { LibraryOverflowMenu } from '@/components/shared/LibraryOverflowMenu';
+import { LibraryToolbarSearch } from '@/components/shared/LibraryToolbarSearch';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,7 +14,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import type { CharacterSort } from '@/hooks/useCharacterFilters';
 import type { CardGridLayout } from '@/lib/cardGrid';
 
@@ -41,6 +37,7 @@ interface CharacterViewToolbarProps {
   onToggleSelect: () => void;
   onOpenColorDialog: () => void;
   onAddCharacter: () => void;
+  onOpenPalette: () => void;
 }
 
 export function CharacterViewToolbar({
@@ -56,21 +53,20 @@ export function CharacterViewToolbar({
   onToggleSelect,
   onOpenColorDialog,
   onAddCharacter,
+  onOpenPalette,
 }: CharacterViewToolbarProps) {
   const isSortActive = sortBy !== 'name-asc';
 
   return (
-    <div className="flex flex-wrap items-center gap-2 min-w-0">
-      {/* Search */}
-      <div className="relative flex items-center">
-        <MagnifyingGlassIcon className="absolute left-2.5 w-4 h-4 text-muted-foreground pointer-events-none" />
-        <Input
-          placeholder="Search characters..."
-          value={filterSearch}
-          onChange={(e) => onFilterSearchChange(e.target.value)}
-          className="pl-8 w-48 h-9"
-        />
-      </div>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <LibraryToolbarSearch
+        className="flex-[1_1_12.5rem] max-sm:basis-full"
+        label="Search characters"
+        placeholder="Search characters..."
+        value={filterSearch}
+        onChange={onFilterSearchChange}
+        onOpenPalette={onOpenPalette}
+      />
 
       <div className="flex flex-wrap items-center gap-2 min-w-0">
         {leadingAction}
@@ -104,85 +100,23 @@ export function CharacterViewToolbar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* View */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              className="flex items-center gap-1 bg-muted h-9 px-3"
-            >
-              <span className="text-xs">View</span>
-              <CaretDownIcon className="w-3.5 h-3.5 opacity-60" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-52 p-3" align="start">
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground mb-1.5">
-                  Layout
-                </p>
-                <div className="flex items-center bg-muted rounded-md">
-                  <Button
-                    variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-                    className="flex-1 h-8 px-2 rounded-r-none flex items-center gap-1.5 text-xs"
-                    onClick={() => onViewModeChange('grid')}
-                  >
-                    <SquaresFourIcon className="w-4 h-4" />
-                    Grid
-                  </Button>
-                  <Button
-                    variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-                    className="flex-1 h-8 px-2 rounded-l-none flex items-center gap-1.5 text-xs"
-                    onClick={() => onViewModeChange('list')}
-                  >
-                    <ListIcon className="w-4 h-4" />
-                    List
-                  </Button>
-                </div>
-              </div>
-              {viewMode === 'grid' && (
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1.5">
-                    Card Size
-                  </p>
-                  <CardSizeSlider
-                    layout={cardLayout}
-                    onSizeChange={onCardSizeChange}
-                  />
-                </div>
-              )}
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Overflow */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              className="bg-muted h-9 px-2.5"
-              aria-label="More options"
-            >
-              <DotsThreeIcon className="w-5 h-5" weight="bold" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={onToggleSelect}
-              className="flex items-center gap-2"
-            >
-              <CheckSquareIcon className="w-4 h-4" />
-              Select Characters
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={onOpenColorDialog}
-              className="flex items-center gap-2"
-            >
-              <PaletteIcon className="w-4 h-4" />
-              Edit Game Buttons
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <LibraryOverflowMenu
+          label="More options"
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+          cardLayout={cardLayout}
+          onCardSizeChange={onCardSizeChange}
+          onOpenPalette={onOpenPalette}
+        >
+          <DropdownMenuItem onSelect={onToggleSelect}>
+            <CheckSquareIcon className="size-4" />
+            Select Characters
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onOpenColorDialog}>
+            <PaletteIcon className="size-4" />
+            Edit Game Buttons
+          </DropdownMenuItem>
+        </LibraryOverflowMenu>
 
         {/* Primary action */}
         <Button onClick={onAddCharacter} className="gap-2">

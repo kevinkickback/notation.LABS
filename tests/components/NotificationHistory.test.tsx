@@ -29,6 +29,13 @@ describe('notification panel', () => {
     bell.focus();
     await user.keyboard('{Enter}');
     expect(await screen.findByText('No notifications yet.')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Notifications' }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Close notifications' }),
+    );
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(bell);

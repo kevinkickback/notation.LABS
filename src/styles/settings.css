@@ -1,0 +1,91 @@
+.settings-layout {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 4vw, 56px);
+}
+
+.settings-navigation[data-slot="tabs-list"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.settings-navigation [data-slot="tabs-trigger"] {
+  flex: none;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.settings-navigation [data-slot="tabs-trigger"]:hover {
+  background: var(--muted);
+}
+
+.settings-navigation [data-slot="tabs-trigger"][data-state="active"] {
+  background: color-mix(in srgb, var(--accent-color, #3b82f6) 13%, transparent);
+  color: var(--accent-text);
+  box-shadow: none;
+}
+
+.settings-content {
+  min-width: 0;
+  max-width: 960px;
+  margin: 0;
+}
+
+.settings-page [data-slot="card"] {
+  gap: 16px;
+  padding-block: 0 24px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.settings-page [data-slot="card-header"],
+.settings-page [data-slot="card-content"] {
+  padding-inline: 0;
+}
+
+.settings-page [data-slot="card"]:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+@media (max-width: 768px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .settings-navigation[data-slot="tabs-list"] {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 2px 2px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-navigation [data-slot="tabs-trigger"] {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .settings-navigation [data-slot="tabs-trigger"] > svg {
+    display: none;
+  }
+}

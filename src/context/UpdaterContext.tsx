@@ -30,14 +30,14 @@ interface ChangelogPresentation {
 interface UpdaterController {
   status: UpdateStatus;
   knownUpdate: UpdateDetails | null;
+  downloadStarting: boolean;
+  downloadError: string | null;
   availabilityEventId: number;
   checkForUpdate: () => Promise<UpdateStatus>;
   downloadUpdate: () => Promise<UpdateIPCResponse<null>>;
   cancelUpdate: () => Promise<UpdateIPCResponse<null>>;
   installUpdate: () => Promise<void>;
   showAvailableUpdate: (update?: UpdateDetails | null) => void;
-  showChangelog: (presentation: ChangelogPresentation) => void;
-  dismissChangelog: () => void;
 }
 const UNAVAILABLE_RESPONSE: UpdateIPCResponse<null> = {
   success: false,
@@ -47,6 +47,8 @@ const UNAVAILABLE_RESPONSE: UpdateIPCResponse<null> = {
 const UpdaterContext = createContext<UpdaterController>({
   status: INITIAL_UPDATE_STATUS,
   knownUpdate: null,
+  downloadStarting: false,
+  downloadError: null,
   availabilityEventId: 0,
   checkForUpdate: () =>
     Promise.reject(
@@ -56,8 +58,6 @@ const UpdaterContext = createContext<UpdaterController>({
   cancelUpdate: async () => UNAVAILABLE_RESPONSE,
   installUpdate: async () => undefined,
   showAvailableUpdate: () => undefined,
-  showChangelog: () => undefined,
-  dismissChangelog: () => undefined,
 });
 
 export function UpdaterProvider({ children }: { children: ReactNode }) {
@@ -69,6 +69,9 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
   const [progressOpen, setProgressOpen] = useState(false);
   const [downloadStarting, setDownloadStarting] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const downloadAttempt = useRef<{ version?: string; failed: boolean }>({
+    failed: false,
+  });
   const downloadPromise = useRef<Promise<UpdateIPCResponse<null>> | null>(null);
 
   const receiveStatus = useCallback((next: UpdateStatus) => {
@@ -82,6 +85,13 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
       next.error !== previous.error;
     latestStatus.current = next;
     setStatus(next);
+    if (next.status === 'downloading') {
+      downloadAttempt.current = {
+        version: next.update?.version,
+        failed: false,
+      };
+      setDownloadError(null);
+    }
     const event = next.eventId
       ? { source: 'updater' as const, id: next.eventId }
       : undefined;
@@ -158,13 +168,26 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     if (downloadPromise.current) return downloadPromise.current;
     const download = window.electronAPI?.downloadUpdate;
     if (!download) return Promise.resolve(UNAVAILABLE_RESPONSE);
-    setDownloadStarting(true);
+    const update = latestStatus.current.update;
+    if (!update?.isPortable) {
+      downloadAttempt.current = { version: update?.version, failed: false };
+      setDownloadStarting(true);
+    }
     setDownloadError(null);
+    const reportDownloadFailure = (message: string) => {
+      if (
+        update?.isPortable ||
+        downloadAttempt.current.version !== update?.version
+      )
+        return;
+      downloadAttempt.current.failed = true;
+      setDownloadError(message);
+    };
     const request = Promise.resolve()
       .then(download)
       .then((result) => {
         if (!result.success)
-          setDownloadError(result.error ?? 'Could not start the update.');
+          reportDownloadFailure(result.error ?? 'Could not start the update.');
         return result;
       })
       .catch((error) => {
@@ -174,7 +197,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
           data: null,
           error: 'Could not start the update.',
         };
-        setDownloadError(result.error);
+        reportDownloadFailure(result.error);
         return result;
       })
       .finally(() => {
@@ -185,22 +208,42 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     return request;
   }, []);
 
-  const cancelUpdate = useCallback(
-    () =>
-      window.electronAPI?.cancelUpdate() ??
-      Promise.resolve(UNAVAILABLE_RESPONSE),
-    [],
-  );
+  const cancelUpdate = useCallback(async () => {
+    try {
+      const result = await (window.electronAPI?.cancelUpdate() ??
+        UNAVAILABLE_RESPONSE);
+      if (!result.success && latestStatus.current.status === 'downloading')
+        notify.error(result.error ?? 'Could not cancel the download.');
+      return result;
+    } catch (error) {
+      reportError('UpdaterProvider.cancelUpdate', error);
+      const result = {
+        success: false,
+        data: null,
+        error: 'Could not cancel the download.',
+      };
+      notify.error(result.error);
+      return result;
+    }
+  }, []);
   const installUpdate = useCallback(async () => {
     await window.electronAPI?.installUpdate();
   }, []);
   const showAvailableUpdate = useCallback(
     (update = latestStatus.current.update) => {
+      const current = latestStatus.current;
       if (
         update?.status === 'downloaded' ||
-        (latestStatus.current.status === 'downloading' &&
-          update === latestStatus.current.update)
+        (update &&
+          update.version === current.update?.version &&
+          (current.status === 'downloading' ||
+            (downloadAttempt.current.version === update.version &&
+              (downloadPromise.current ||
+                downloadAttempt.current.failed ||
+                current.status === 'error' ||
+                current.status === 'cancelled'))))
       ) {
+        setChangelogPresentation(null);
         setProgressOpen(true);
         return;
       }
@@ -215,12 +258,6 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
-  const showChangelog = useCallback((presentation: ChangelogPresentation) => {
-    setChangelogPresentation(presentation);
-  }, []);
-  const dismissChangelog = useCallback(() => {
-    setChangelogPresentation(null);
-  }, []);
   // Keep an open update presentation current when its release notes arrive.
   const presentedUpdate = changelogPresentation?.installable
     ? status.update
@@ -233,7 +270,6 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
   const startPresentedDownload = useCallback(async () => {
     if (!changelogPresentation?.installable) return;
     setChangelogPresentation(null);
-    if (!latestStatus.current.update?.isPortable) setProgressOpen(true);
     const result = await downloadUpdate();
     if (!result.success) {
       const update = latestStatus.current.update;
@@ -247,20 +283,29 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
       });
     }
   }, [changelogPresentation, downloadUpdate]);
+  const retryDownload = async () => {
+    const finishingRequest = downloadPromise.current;
+    if (finishingRequest) await finishingRequest;
+    return downloadUpdate();
+  };
+  const currentDownloadError =
+    downloadAttempt.current.version === status.update?.version
+      ? downloadError
+      : null;
 
   return (
     <UpdaterContext.Provider
       value={{
         status,
         knownUpdate: status.update,
+        downloadStarting,
+        downloadError: currentDownloadError,
         availabilityEventId: status.availabilityEventId,
         checkForUpdate,
         downloadUpdate,
         cancelUpdate,
         installUpdate,
         showAvailableUpdate,
-        showChangelog,
-        dismissChangelog,
       }}
     >
       {children}
@@ -288,17 +333,19 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
               }
             : undefined
         }
-        installLabel={presentedPortable ? 'Open Download Page' : undefined}
+        installLabel={
+          presentedPortable ? 'Open Download Page' : 'Download Update'
+        }
       />
       <UpdateProgressModal
         open={progressOpen}
         version={status.update?.version ?? ''}
         status={status}
         starting={downloadStarting}
-        error={downloadError}
+        error={currentDownloadError}
         onOpenChange={setProgressOpen}
         onCancel={cancelUpdate}
-        onRetry={downloadUpdate}
+        onRetry={retryDownload}
         onInstall={installUpdate}
       />
     </UpdaterContext.Provider>

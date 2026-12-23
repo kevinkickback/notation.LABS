@@ -35,12 +35,14 @@ interface GameFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingGame: Game | null;
+  focusNotes?: boolean;
 }
 
 export function GameFormDialog({
   open,
   onOpenChange,
   editingGame,
+  focusNotes = false,
 }: GameFormDialogProps) {
   const { pending, submit } = useSubmission(open, editingGame?.id ?? 'new');
   const [name, setName] = useState('');
@@ -234,11 +236,14 @@ export function GameFormDialog({
         }}
       >
         <DialogContent
+          hideCloseButton
           className="dialog-form entity-form-dialog game-form-dialog flex flex-col overflow-hidden"
           onOpenAutoFocus={(event) => {
-            if (pending) return;
+            if (pending || !focusNotes) return;
+            const notes = document.getElementById(notesInputId);
+            if (!notes) return;
             event.preventDefault();
-            document.getElementById(nameInputId)?.focus();
+            notes.focus();
           }}
         >
           <form
@@ -250,7 +255,7 @@ export function GameFormDialog({
             }}
           >
             <DialogHeader className="shrink-0 border-b border-border pb-4 pr-6">
-              <DialogTitle>
+              <DialogTitle accented>
                 {editingGame ? 'Edit Game' : 'Add New Game'}
               </DialogTitle>
               <DialogDescription className="sr-only">
@@ -344,7 +349,7 @@ export function GameFormDialog({
                   </div>
 
                   {parsedButtons.length > 0 && (
-                    <div className="border-t border-border pt-3">
+                    <div className="pt-3">
                       <Label className="mb-2 block text-sm font-medium">
                         Button Colors
                       </Label>
@@ -394,7 +399,12 @@ export function GameFormDialog({
               </DialogBody>
             </fieldset>
             <DialogFooter className="shrink-0 border-t border-border pt-4">
-              <Button type="button" variant="outline" onClick={closeDialog}>
+              <Button
+                type="button"
+                variant="outline"
+                data-dialog-dismiss
+                onClick={closeDialog}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>

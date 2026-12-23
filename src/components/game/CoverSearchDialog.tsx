@@ -85,11 +85,14 @@ export function CoverSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="search-dialog max-w-[691px] flex flex-col overflow-hidden">
+      <DialogContent
+        hideCloseButton
+        className="search-dialog max-w-[691px] flex flex-col overflow-hidden"
+      >
         <DialogHeader>
-          <DialogTitle>Search Game Covers</DialogTitle>
-          <DialogDescription className="sr-only">
-            Find and apply cover art from IGDB for the current game.
+          <DialogTitle accented>Search Game Covers</DialogTitle>
+          <DialogDescription>
+            Choose an image to preview it in the editor before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -197,7 +200,11 @@ export function CoverSearchDialog({
           <span className="dialog-footer-detail">
             {hasSearched ? `${results.length} results · ` : ''}IGDB
           </span>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            data-dialog-dismiss
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
         </DialogFooter>

@@ -4,6 +4,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -66,11 +67,13 @@ export function useNotebookPlacement({
   isOpen,
   workspace,
   dockWidth,
+  toolbarTrigger,
 }: {
   enabled: boolean;
   isOpen: boolean;
   workspace: HTMLDivElement | null;
   dockWidth: number;
+  toolbarTrigger?: HTMLDivElement | null;
 }) {
   const {
     notebookDocked = false,
@@ -86,6 +89,12 @@ export function useNotebookPlacement({
     size: Size;
   } | null>(null);
   const [snap, setSnap] = useState<'left' | 'right' | null>(null);
+  const [toolbarBounds, setToolbarBounds] = useState<{
+    left: number;
+    right: number;
+    bottom: number;
+    triggerLeft: number;
+  } | null>(null);
   const [, refreshViewport] = useState(0);
   const drag = useRef<{
     pointerId: number;
@@ -106,14 +115,62 @@ export function useNotebookPlacement({
   const isDocked = enabled && notebookDocked && draft === null;
   const size = draft?.size ?? notebookFloatingSize ?? DEFAULT_FLOATING_SIZE;
   const bounds = floatingBounds(size);
+  const defaultPosition = { x: bounds.right, y: bounds.top };
+  if (
+    toolbarBounds &&
+    bounds.right < toolbarBounds.right &&
+    bounds.right + bounds.width > toolbarBounds.left
+  ) {
+    const belowControls = toolbarBounds.bottom + 8;
+    if (belowControls <= bounds.bottom)
+      defaultPosition.y = Math.max(bounds.top, belowControls);
+    else
+      defaultPosition.x = Math.max(
+        bounds.left,
+        toolbarBounds.triggerLeft - bounds.width - 8,
+      );
+  }
   const position = draft?.position ?? {
-    x:
-      bounds.left +
-      (bounds.right - bounds.left) * (notebookFloatingPosition?.x ?? 1),
-    y:
-      bounds.top +
-      (bounds.bottom - bounds.top) * (notebookFloatingPosition?.y ?? 0),
+    x: notebookFloatingPosition
+      ? bounds.left + (bounds.right - bounds.left) * notebookFloatingPosition.x
+      : defaultPosition.x,
+    y: notebookFloatingPosition
+      ? bounds.top + (bounds.bottom - bounds.top) * notebookFloatingPosition.y
+      : defaultPosition.y,
   };
+
+  useLayoutEffect(() => {
+    const toolbar = toolbarTrigger?.closest('section');
+    if (
+      !enabled ||
+      !isOpen ||
+      notebookFloatingPosition ||
+      !toolbar ||
+      !toolbarTrigger ||
+      isDocked
+    )
+      return;
+    const scrollArea = toolbar.closest('.workspace-scroll-area');
+    const measure = () => {
+      const { left, right, bottom } = toolbar.getBoundingClientRect();
+      setToolbarBounds({
+        left,
+        right,
+        bottom,
+        triggerLeft: toolbarTrigger.getBoundingClientRect().left,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(toolbar);
+    scrollArea?.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      scrollArea?.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [enabled, isDocked, isOpen, notebookFloatingPosition, toolbarTrigger]);
 
   const finishDrag = useCallback(() => {
     cleanupDrag.current?.();
@@ -392,12 +449,8 @@ export function useNotebookPlacement({
     previewStyle,
     floatingStyle: enabled
       ? ({
-          '--notebook-float-x': draft
-            ? relativePosition(draft.position, size).x
-            : (notebookFloatingPosition?.x ?? 1),
-          '--notebook-float-y': draft
-            ? relativePosition(draft.position, size).y
-            : (notebookFloatingPosition?.y ?? 0),
+          '--notebook-float-x': relativePosition(position, size).x,
+          '--notebook-float-y': relativePosition(position, size).y,
           '--notebook-float-width': `${size.width}px`,
           '--notebook-float-height': `${size.height}px`,
         } as CSSProperties)

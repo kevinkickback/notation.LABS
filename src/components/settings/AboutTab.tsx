@@ -5,6 +5,7 @@ import {
 } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { reportError } from '@/lib/errors';
 
 const FGC_RESOURCES = [
   {
@@ -36,18 +37,21 @@ const FGC_RESOURCES = [
 ];
 
 export function AboutTab() {
-  const [appVersion, setAppVersion] = useState<string>('');
+  const [appVersion, setAppVersion] = useState(__APP_VERSION__);
   const [electronVersion, setElectronVersion] = useState<string>('');
   const [chromeVersion, setChromeVersion] = useState<string>('');
   const currentYear = new Date().getFullYear();
 
   useEffect(() => {
     if (window.electronAPI) {
-      window.electronAPI.getAppVersion?.().then(setAppVersion);
+      window.electronAPI
+        .getAppVersion?.()
+        .then(setAppVersion)
+        .catch((error) => {
+          reportError('AboutTab.getAppVersion', error);
+        });
       setElectronVersion(window.electronAPI.versions?.electron ?? '');
       setChromeVersion(window.electronAPI.versions?.chrome ?? '');
-    } else {
-      setAppVersion(__APP_VERSION__);
     }
   }, []);
 
@@ -58,7 +62,7 @@ export function AboutTab() {
           <CardTitle>notation.LABS</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex items-center gap-6 text-sm">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
             <div>
               <span className="text-muted-foreground">Version:</span>{' '}
               <span className="font-medium">{appVersion}</span>

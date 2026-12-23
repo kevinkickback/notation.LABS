@@ -28,6 +28,7 @@ import {
 } from '@/components/combo/comboDraft';
 import { SortableComboCard } from '@/components/combo/SortableComboCard';
 import { VideoPlayerDialog } from '@/components/combo/VideoPlayerDialog';
+import { DestructiveConfirmationDialog } from '@/components/shared/DestructiveConfirmationDialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -381,39 +382,22 @@ function Preview() {
           }}
         />
       )}
-      <Dialog
+      <DestructiveConfirmationDialog
         open={!!deleting}
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete sample combo?</DialogTitle>
-            <DialogDescription>{deleting?.name}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setCombos((current) =>
-                  current.filter((combo) => combo.id !== deleting?.id),
-                );
-                setSelected((current) =>
-                  current.filter((id) => id !== deleting?.id),
-                );
-                setMessage('Sample combo deleted.');
-                setDeleting(null);
-              }}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete sample combo?"
+        description={deleting?.name}
+        onConfirm={() => {
+          setCombos((current) =>
+            current.filter((combo) => combo.id !== deleting?.id),
+          );
+          setSelected((current) => current.filter((id) => id !== deleting?.id));
+          setMessage('Sample combo deleted.');
+          setDeleting(null);
+        }}
+      />
       {demo && !videoUrl && (
         <Dialog
           open
@@ -421,7 +405,7 @@ function Preview() {
             if (!open) setDemo(null);
           }}
         >
-          <DialogContent>
+          <DialogContent hideCloseButton>
             <DialogHeader>
               <DialogTitle>{demo.name} — Demo</DialogTitle>
               <DialogDescription>
@@ -436,6 +420,11 @@ function Preview() {
                 onChange={(event) => loadVideo(event.target.files?.[0])}
               />
             </label>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDemo(null)}>
+                Cancel
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
@@ -497,7 +486,7 @@ function SampleEditor({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="preview-editor">
+      <DialogContent className="preview-editor" hideCloseButton>
         <DialogHeader>
           <DialogTitle>Edit sample combo</DialogTitle>
           <DialogDescription>

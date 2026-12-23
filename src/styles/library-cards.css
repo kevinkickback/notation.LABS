@@ -1,0 +1,83 @@
+.library-heading-accent {
+  position: relative;
+  display: inline-grid;
+  overflow: clip;
+}
+
+.library-heading-accent::before {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  content: "//";
+}
+
+.grid-card-caption {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--card) 88%, transparent),
+    color-mix(in srgb, var(--card) 96%, transparent)
+  );
+}
+
+.grid-card-caption > h3 {
+  block-size: 2lh;
+}
+
+.artwork-placeholder {
+  --cover-ink: var(--accent-text);
+  color-scheme: light;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--cover-ink) 24%, var(--card)),
+    var(--card) 80%
+  );
+  color: var(--cover-ink);
+}
+
+.dark .artwork-placeholder {
+  color-scheme: dark;
+}
+
+.artwork-placeholder[data-artwork-tone="1"] {
+  --cover-ink: light-dark(#9a3055, #f09bb9);
+}
+
+.artwork-placeholder[data-artwork-tone="2"] {
+  --cover-ink: light-dark(#785006, #e7b96e);
+}
+
+.artwork-placeholder::before {
+  content: "";
+  position: absolute;
+  inset: -50% 4% -50% 46%;
+  z-index: -1;
+  transform: skewX(-27deg);
+  border-inline: 12px solid
+    color-mix(in srgb, var(--cover-ink) 16%, transparent);
+  background: repeating-linear-gradient(
+    32deg,
+    transparent 0 18px,
+    color-mix(in srgb, var(--cover-ink) 10%, transparent) 18px 23px
+  );
+}
+
+.artwork-placeholder span {
+  font-family: ui-monospace, monospace;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.07em;
+}
+
+.grid-card-fallback {
+  padding-bottom: 16%;
+}
+
+.grid-card-fallback span {
+  font-size: clamp(1.4rem, 30cqi, 5rem);
+}

@@ -10,7 +10,7 @@ export function GameLibraryEmptyState({
 }: GameLibraryEmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
-      <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
+      <div className="w-24 h-24 rounded-lg bg-primary/10 flex items-center justify-center">
         <GameControllerIcon className="w-12 h-12 text-accent-text" />
       </div>
 

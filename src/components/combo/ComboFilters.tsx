@@ -1,7 +1,6 @@
 import { XIcon } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -12,8 +11,6 @@ import {
 import { getTagTone, hasTag } from '@/lib/tags';
 
 interface ComboFiltersProps {
-  filterSearch: string;
-  onFilterSearchChange: (value: string) => void;
   filterTags: string[];
   onToggleFilterTag: (tag: string) => void;
   filterDifficulty: string;
@@ -28,8 +25,6 @@ interface ComboFiltersProps {
 }
 
 export function ComboFilters({
-  filterSearch,
-  onFilterSearchChange,
   filterTags,
   onToggleFilterTag,
   filterDifficulty,
@@ -44,12 +39,6 @@ export function ComboFilters({
 }: ComboFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-3 mb-6 p-4 bg-card border border-border rounded-lg">
-      <Input
-        placeholder="Search combos..."
-        value={filterSearch}
-        onChange={(e) => onFilterSearchChange(e.target.value)}
-        className="w-48"
-      />
       {allTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           {allTags.map((tag) => (

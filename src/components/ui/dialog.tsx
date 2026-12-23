@@ -46,15 +46,20 @@ function DialogContent({
   className,
   children,
   hideCloseButton,
+  initialFocus = 'title',
   portalContainer,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onKeyDownCapture,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   hideCloseButton?: boolean;
+  initialFocus?: 'title' | 'first-control';
   portalContainer?: ComponentProps<typeof DialogPrimitive.Portal>['container'];
 }) {
   const openerRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const initialTitleRef = useRef<HTMLElement | null>(null);
   return (
     <DialogPortal data-slot="dialog-portal" container={portalContainer}>
       <DialogOverlay />
@@ -72,6 +77,44 @@ function DialogContent({
               ? document.activeElement
               : null;
           onOpenAutoFocus?.(event);
+          initialTitleRef.current = null;
+          if (
+            event.defaultPrevented ||
+            initialFocus !== 'title' ||
+            !(event.target instanceof HTMLElement)
+          ) {
+            return;
+          }
+          const title = event.target.querySelector<HTMLElement>(
+            '[data-slot="dialog-title"]',
+          );
+          if (!title) return;
+          event.preventDefault();
+          initialTitleRef.current = title;
+          title.focus({ preventScroll: true });
+        }}
+        onKeyDownCapture={(event) => {
+          onKeyDownCapture?.(event);
+          // Enter from the static title before Radix handles the tab loop.
+          if (
+            !event.defaultPrevented &&
+            event.target === initialTitleRef.current &&
+            event.key === 'Tab' &&
+            event.shiftKey &&
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey
+          ) {
+            const close =
+              closeRef.current ??
+              event.currentTarget.querySelector<HTMLButtonElement>(
+                '[data-dialog-dismiss]:enabled',
+              );
+            if (!close) return;
+            event.preventDefault();
+            event.stopPropagation();
+            close.focus();
+          }
         }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event);
@@ -86,8 +129,9 @@ function DialogContent({
         {children}
         {!hideCloseButton && (
           <DialogPrimitive.Close
+            ref={closeRef}
             data-slot="dialog-close"
-            className="ring-offset-background focus:ring-ring absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="ring-offset-background focus-visible:ring-ring absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -135,15 +179,33 @@ function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
 }
 
 function DialogTitle({
+  accented,
+  children,
   className,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Title>) {
+}: ComponentProps<typeof DialogPrimitive.Title> & { accented?: boolean }) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold', className)}
+      data-accented={accented || undefined}
+      tabIndex={-1}
+      className={cn(
+        'text-lg leading-none font-semibold outline-none',
+        className,
+      )}
       {...props}
-    />
+    >
+      {accented ? (
+        <>
+          <span aria-hidden="true" className="mr-1.5 text-accent-text">
+            {'//'}
+          </span>
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </DialogPrimitive.Title>
   );
 }
 

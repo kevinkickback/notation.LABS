@@ -56,17 +56,22 @@ async function addCombo(
   await expect(page.locator('h3', { hasText: name }).first()).toBeVisible();
 }
 
-test('uses the selected notation mode in both add and edit combo previews', async ({ page }) => {
+test('uses the selected notation mode for available buttons and combo previews in both editors', async ({ page }) => {
   await navigateToComboView(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   await settings.getByRole('tab', { name: 'Notation', exact: true }).click();
   await settings.getByRole('radio', { name: /Visual Icons/ }).click();
+  await settings.getByRole('radiogroup', { name: 'Button Style' }).getByText('Square', { exact: true }).click();
   await settings.getByRole('radio', { name: 'Connected', exact: true }).click();
-  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
   const add = page.getByRole('dialog', { name: /add combo for/i });
+  await expect(add.getByRole('heading', { name: /add combo for/i })).toContainText('//');
+  const addButtons = add.getByText('Available buttons:', { exact: true }).locator('..');
+  await expect(addButtons.getByRole('img', { name: 'Button L', exact: true })).toBeVisible();
+  await expect(addButtons.getByRole('img', { name: 'Button L', exact: true }).locator('rect[stroke="currentColor"]')).toBeVisible();
   await add.getByLabel('Combo Name').fill('Preview mode');
   const notation = '6L~5M+5H > 2L |> 5M';
   const addNotation = add.getByRole('textbox', { name: 'Notation', exact: true });
@@ -77,6 +82,10 @@ test('uses the selected notation mode in both add and edit combo previews', asyn
 
   await page.getByRole('button', { name: /edit combo/i }).click();
   const edit = page.getByRole('dialog', { name: /edit combo/i });
+  await expect(edit.getByRole('heading', { name: /edit combo for/i })).toContainText('//');
+  const editButtons = edit.getByText('Available buttons:', { exact: true }).locator('..');
+  await expect(editButtons.getByRole('img', { name: 'Button L', exact: true })).toBeVisible();
+  await expect(editButtons.getByRole('img', { name: 'Button L', exact: true }).locator('rect[stroke="currentColor"]')).toBeVisible();
   const editNotation = edit.getByRole('textbox', { name: 'Notation', exact: true });
   await expect(editNotation).toHaveValue(notation);
   await expect(editNotation).toHaveCSS('font-variant-ligatures', 'none');
@@ -90,7 +99,8 @@ test('scrolls long combo previews without spreading out the editor fields', asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await navigateToComboView(page);
   await addCombo(page, 'Long route', '5L > 2M');
-  await page.getByTitle('Icons').click();
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Icon notation', exact: true }).click();
   await page.getByRole('button', { name: 'Edit combo', exact: true }).click();
   const editor = page.getByRole('dialog', { name: /edit combo for/i });
   const notation = editor.getByRole('textbox', { name: 'Notation', exact: true });
@@ -204,14 +214,14 @@ test.describe('Core E2E Flows', () => {
     await addCombo(page, 'BnB Starter', '5L > 5M > 236H', ['BnB', 'bnb']);
     await addCombo(page, 'Anti Air Route', '2H > 623M', ['bNB']);
 
-    await page.getByTitle('Filter Combos').click();
-    await page.getByPlaceholder('Search combos...').fill('Anti Air');
+    const search = page.getByRole('searchbox', { name: 'Search combos' });
+    await search.fill('Anti Air');
 
     await expect(
       page.locator('h3', { hasText: 'Anti Air Route' }).first(),
     ).toBeVisible();
     await expect(page.locator('h3', { hasText: 'BnB Starter' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await search.clear();
 
     // Older libraries and imports can contain different spellings and duplicates.
     const savedTags = await page.evaluate(async () => {
@@ -287,7 +297,7 @@ test.describe('Core E2E Flows', () => {
         expect(await chip.evaluate(element => getComputedStyle(element).color)).toBe(colors[index]);
         await expect.poll(() => textContrast(chip), { message: `${colorTheme} editor tag ${tag}` }).toBeGreaterThanOrEqual(4.5);
       }
-      await editor.getByRole('button', { name: 'Close', exact: true }).click();
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
     }
   });
 
@@ -302,17 +312,26 @@ test.describe('Core E2E Flows', () => {
     await expect(gameNames).toHaveText(['Alpha Fighter', 'Zulu Fighter']);
 
     await page.locator('h3', { hasText: 'Zulu Fighter' }).first().hover();
-    await page
-      .getByRole('button', { name: 'Add to favorites: Zulu Fighter' })
-      .click();
+    const inactive = page.getByRole('button', { name: 'Add to favorites: Zulu Fighter' });
+    await expect(inactive.locator('.favorite-star-shine')).toHaveCount(0);
+    await inactive.click();
     await expect(gameNames).toHaveText(['Zulu Fighter', 'Alpha Fighter']);
+    await expect.poll(() => page.evaluate(async () => {
+      const path = '/src/lib/storage/indexedDbStorage.ts';
+      const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+      return (await indexedDbStorage.games.getAll()).find(game => game.name === 'Zulu Fighter')?.favorite;
+    })).toBe(true);
 
     await page.reload();
-    await expect(
-      page.getByRole('button', { name: 'Remove from favorites: Zulu Fighter' }),
-    ).toBeVisible();
+    const favorite = page.getByRole('button', { name: 'Remove from favorites: Zulu Fighter' });
+    await expect(favorite).toBeVisible();
     await expect(gameNames).toHaveText(['Zulu Fighter', 'Alpha Fighter']);
-
+    const shine = favorite.locator('.favorite-star-shine');
+    await expect(shine).toHaveCSS('animation-name', 'favorite-star-shine');
+    await expect(shine).toHaveCSS('animation-duration', '6s');
+    await expect(shine).toHaveCSS('animation-iteration-count', 'infinite');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(shine).toHaveCSS('animation-name', 'none');
   });
 
   test('marks selected combos as outdated', async ({ page }) => {
@@ -387,17 +406,18 @@ test.describe('Core E2E Flows', () => {
       await addCharacter(page, 'E2E Fighter');
       await page.locator('h3', { hasText: 'E2E Fighter' }).first().click();
       await addCombo(page, profileCase.combo, profileCase.notation);
-      await page.getByTitle('Icons').click();
+      await page.getByRole('button', { name: 'More options', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Icon notation', exact: true }).click();
 
       for (const label of profileCase.expectedIcons) {
         await expect(page.getByRole('img', { name: label }).first()).toBeVisible();
       }
 
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+      const settings = page.getByRole('region', { name: 'Settings', exact: true });
       await settings.getByRole('tab', { name: 'Notation', exact: true }).click();
       await settings.getByRole('radio', { name: 'Connected', exact: true }).click();
-      await settings.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
       await expect(page.locator('.combo-connected').getByRole('img', { name: 'Move boundary' }).first()).toBeVisible();
 
       // Icons render optimistically; reload only after the preferences are saved.
@@ -425,11 +445,24 @@ test.describe('Core E2E Flows', () => {
         await page.evaluate(async () => {
           const path = '/src/lib/storage/indexedDbStorage.ts';
           const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
-          await indexedDbStorage.settings.update({ accentColor: '#35d07f' });
+          await indexedDbStorage.settings.update({ accentColor: '#35d07f', iconStyle: 'round' });
         });
-        await expect(attack).toHaveAttribute('src', /%2335d07f/);
-        const colors = await attack.evaluate(async image => {
-          if (!(image instanceof HTMLImageElement)) throw new Error('Expected an SVG image');
+        const glyph = attack.locator('image');
+        await expect(glyph).toHaveAttribute('href', /%2335d07f/);
+        await expect(attack.locator('circle[stroke="currentColor"]')).toBeVisible();
+        await page.getByRole('button', { name: 'Edit combo', exact: true }).click();
+        const editor = page.getByRole('dialog', { name: /edit combo for/i });
+        const buttons = editor.getByText('Available buttons:', { exact: true }).locator('..');
+        const reference = buttons.getByRole('img', { name: 'Button 2, Right Punch', exact: true });
+        await expect(reference.locator('image')).toHaveAttribute('href', /%2335d07f/);
+        await expect(reference.locator('circle[stroke="currentColor"]')).toBeVisible();
+        await expect(buttons.getByText('2', { exact: true })).toBeVisible();
+        await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+        const colors = await glyph.evaluate(async element => {
+          const source = element.getAttribute('href');
+          if (!source) throw new Error('Missing Tekken glyph');
+          const image = new Image();
+          image.src = source;
           await image.decode();
           const canvas = document.createElement('canvas');
           canvas.width = canvas.height = 72;

@@ -97,14 +97,19 @@ vi.mock('sonner', () => ({
 
 const reportErrorMock = vi.fn();
 
-it('disables cancellation only while committing the finished backup', () => {
+it('uses Escape to cancel until committing the finished backup', async () => {
+  const user = userEvent.setup();
   const onCancel = vi.fn();
   const props = { current: 3, total: 3, bytesWritten: 100, onCancel };
   const { rerender } = render(<ExportProgressModal {...props} phase="finalizing" />);
   expect((screen.getByRole('button', { name: 'Cancel export' }) as HTMLButtonElement).disabled).toBe(false);
+  await user.keyboard('{Escape}');
+  expect(onCancel).toHaveBeenCalledOnce();
   rerender(<ExportProgressModal {...props} phase="committing" />);
   expect((screen.getByRole('button', { name: 'Cancel export' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('Saving completed backup…')).toBeTruthy();
+  await user.keyboard('{Escape}');
+  expect(onCancel).toHaveBeenCalledOnce();
 });
 
 vi.mock('@/lib/errors', () => ({
@@ -147,7 +152,7 @@ describe('ExportDialog', () => {
     expect(screen.getByRole('dialog', { name: 'Export Data' })).not.toBeNull();
     const guiltyGear = await screen.findByText('Guilty Gear Strive');
     const streetFighter = screen.getByText('Street Fighter 6');
-    expect(screen.getAllByText('1 char')).toHaveLength(2);
+    expect(screen.getAllByText('1 character')).toHaveLength(2);
     expect(
       guiltyGear.compareDocumentPosition(streetFighter) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -161,6 +166,9 @@ describe('ExportDialog', () => {
     await waitFor(() => {
       expect(screen.getByText('Street Fighter 6')).toBeTruthy();
     });
+    expect(screen.getByRole('status', { name: 'Export summary' }).textContent).toBe(
+      '2 games · 2 characters · 2 combos',
+    );
 
     await user.click(screen.getByRole('button', { name: /^export$/i }));
 
@@ -171,7 +179,7 @@ describe('ExportDialog', () => {
     });
   });
 
-  it('disables an empty selection and restores it with All', async () => {
+  it('disables an empty selection and restores it with Select all', async () => {
     const user = userEvent.setup();
     await renderDialog();
 
@@ -179,9 +187,12 @@ describe('ExportDialog', () => {
       expect(screen.queryByText('Street Fighter 6')).not.toBeNull();
     });
 
-    await user.click(screen.getByRole('button', { name: /^none$/i }));
-    expect((screen.getByRole('button', { name: /select items to export/i }) as HTMLButtonElement).disabled).toBe(true);
-    await user.click(screen.getByRole('button', { name: /^all$/i }));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect((screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('status', { name: 'Export summary' }).textContent).toBe(
+      '0 games · 0 characters · 0 combos',
+    );
+    await user.click(screen.getByRole('button', { name: 'Select all' }));
 
     const exportButton = screen.getByRole('button', { name: /^export$/i });
     expect((exportButton as HTMLButtonElement).disabled).toBe(false);
@@ -201,8 +212,11 @@ describe('ExportDialog', () => {
     await user.click(game);
     expect(game.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('checkbox', { name: 'Include character Empty fighter' }).getAttribute('aria-checked')).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'None' }));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
     await user.click(screen.getByRole('checkbox', { name: 'Include character Empty fighter' }));
+    expect(screen.getByRole('status', { name: 'Export summary' }).textContent).toBe(
+      '1 game · 1 character · 0 combos',
+    );
     await user.click(screen.getByRole('button', { name: 'Export' }));
     expect(onExport).toHaveBeenCalledWith(false, { gameIds: ['game-1'], characterIds: ['empty-fighter'], comboIds: [] });
   });
@@ -217,15 +231,24 @@ describe('ExportDialog', () => {
     await renderDialog();
     await user.click(screen.getByRole('button', { name: 'Expand Street Fighter 6' }));
     await user.click(screen.getByRole('button', { name: 'Expand Ryu' }));
-    await user.click(screen.getByRole('button', { name: 'None' }));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
     act(() => {
       screen.getByRole('checkbox', { name: 'Include combo BnB Corner' }).click();
       screen.getByRole('checkbox', { name: 'Include combo Dust Loop' }).click();
     });
     expect(screen.getByRole('checkbox', { name: 'Include character Ryu' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('Include demo videos')).toBeTruthy();
+    await user.click(screen.getByRole('switch', { name: 'Include demo videos' }));
+    expect(screen.getByRole('status', { name: 'Export summary' }).textContent).toBe(
+      '1 game · 1 character · 2 combos · ZIP',
+    );
     await user.click(screen.getByRole('checkbox', { name: 'Include combo BnB Corner' }));
-    expect(screen.queryByText('Include demo videos')).toBeNull();
+    const unavailableVideos = screen.getByRole('switch', { name: 'Include demo videos' });
+    expect((unavailableVideos as HTMLButtonElement).disabled).toBe(true);
+    expect(unavailableVideos.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('No local videos in this selection')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Export summary' }).textContent).toBe(
+      '1 game · 1 character · 1 combo',
+    );
     expect(screen.getByRole('checkbox', { name: 'Include character Ryu' }).getAttribute('aria-checked')).toBe('mixed');
     await user.click(screen.getByRole('button', { name: 'Export' }));
     expect(onExport).toHaveBeenCalledWith(false, { gameIds: ['game-1'], characterIds: ['char-1'], comboIds: ['combo-2'] });
@@ -242,7 +265,7 @@ describe('ExportDialog', () => {
     rerender(<ExportDialog open onOpenChange={onOpenChange} onExport={onExport} />);
     await act(async () => { finishOld(mockGames); await oldRead; });
     expect(screen.getByText('Loading...')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Select items to export' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { finishNew([mockGames[1]]); await newRead; });
     expect(screen.queryByText('Street Fighter 6')).toBeNull();
     expect(screen.getByText('Guilty Gear Strive')).toBeTruthy();

@@ -48,10 +48,10 @@ test.beforeEach(async ({ page }) => {
 
 test('keeps light settings readable through every category, including previews and hover states', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   for (const name of ['General', 'Notation', 'Colors', 'About']) {
     await settings.getByRole('tab', { name, exact: true }).click();
-    await checkScrolledPanel(page, settings.getByRole('tabpanel'), '.settings-dialog');
+    await checkScrolledPanel(page, page.locator('.workspace-scroll-area'), '.settings-page');
     if (name === 'Notation') {
       await checkInk(settings.getByRole('radiogroup', { name: 'Button Style' }));
       await checkInk(settings.locator('.notation-preview').first());
@@ -60,7 +60,7 @@ test('keeps light settings readable through every category, including previews a
       await settings.screenshot({ path: testInfo.outputPath('light-notation-settings.png') });
       for (const choice of await settings.getByRole('radiogroup').locator('label').all()) {
         await choice.hover();
-        await checkText(page, '.settings-dialog');
+        await checkText(page, '.settings-page');
       }
     }
   }
@@ -86,15 +86,33 @@ test('keeps every guide profile and both motion styles readable in light and dar
   }
 });
 
+test('uses the readable accent for keyboard focus in both themes', async ({ page }) => {
+  for (const [colorTheme, accentColor] of [['light', '#ffff00'], ['dark', '#000055']] as const) {
+    await page.evaluate(async updates => {
+      const path = '/src/lib/storage/indexedDbStorage.ts';
+      const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+      await indexedDbStorage.settings.update(updates);
+    }, { colorTheme, accentColor });
+    await expect(page.locator('html')).toHaveCSS('--accent-color', accentColor);
+    const readableAccent = await page.locator('[data-library-title] span').first().evaluate(element => getComputedStyle(element).color);
+    await page.getByRole('button', { name: 'Open command palette' }).click();
+    const search = page.getByRole('combobox', { name: 'Search commands' });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveCSS('border-top-color', readableAccent);
+    expect(await textContrast(search, 'borderTopColor', true)).toBeGreaterThanOrEqual(3);
+    await search.press('Escape');
+    await expect(search).toBeHidden();
+  }
+});
+
 test('keeps library lists, combo details, editors, notes and accent controls readable', async ({ page }) => {
-  const list = async () => {
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    await page.keyboard.press('Escape');
+  const list = async (library = false) => {
+    await page.getByRole('button', { name: library ? 'More library actions' : 'More options', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'List view', exact: true }).click();
     await expect(page.getByRole('menu')).toBeHidden();
   };
   await checkText(page);
-  await list();
+  await list(true);
   await checkText(page);
   await page.getByRole('heading', { name: 'Contrast game', exact: true }).click();
   await checkText(page);
@@ -112,22 +130,22 @@ test('keeps library lists, combo details, editors, notes and accent controls rea
   await checkText(page);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
   for (const color of ['#ffffff', '#000000', '#ffff00', '#3b82f6', '#e14c9b']) {
     await settings.getByLabel('Accent color hex', { exact: true }).fill(color);
-    await checkText(page, '.settings-dialog');
+    await checkText(page, '.settings-page');
     const control = settings.getByRole('combobox').first();
     await control.focus();
     expect(await textContrast(control, 'borderTopColor', true)).toBeGreaterThanOrEqual(3);
     await settings.getByRole('tab', { name: 'Notation', exact: true }).click();
     await settings.getByText('Colored Text', { exact: true }).hover();
-    await checkText(page, '.settings-dialog');
+    await checkText(page, '.settings-page');
     const radio = settings.getByRole('radio', { name: /Colored Text/ });
     expect(await textContrast(radio, 'borderTopColor', true)).toBeGreaterThanOrEqual(3);
     const thumb = settings.getByRole('slider');
     expect(await textContrast(thumb, 'borderTopColor', true)).toBeGreaterThanOrEqual(3);
     await settings.getByRole('tab', { name: 'General', exact: true }).click();
-    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(settings).toBeHidden();
     await checkText(page);
     await expect(page.locator('.combo-card-notes a')).toHaveCSS('text-decoration-line', 'underline');

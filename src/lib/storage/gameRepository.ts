@@ -28,12 +28,20 @@ export const gameRepository = {
     await db.games.add(record);
     return id;
   },
-  update: async (id: string, updates: Partial<Game>) => {
+  update: async (
+    id: string,
+    change: Partial<Game> | ((game: Game) => Partial<Game> | undefined),
+  ) => {
     await db.transaction(
       'rw',
       [db.games, db.characters, db.combos],
       async () => {
         const currentGame = await db.games.get(id);
+        const updates =
+          typeof change === 'function'
+            ? currentGame && change(currentGame)
+            : change;
+        if (!updates) return;
         const updatedAt = Date.now();
         if (currentGame)
           encodeBackupRecord({ ...currentGame, ...updates, updatedAt });

@@ -4,7 +4,7 @@ test('previews both icon separator layouts and remembers the choice', async ({ p
   await page.goto('/');
   const notationSettings = async () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+    const dialog = page.getByRole('region', { name: 'Settings', exact: true });
     await dialog.getByRole('tab', { name: 'Notation', exact: true }).click();
     return dialog;
   };
@@ -58,7 +58,7 @@ test('previews both icon separator layouts and remembers the choice', async ({ p
   expect(seam.fullHeight && seam.attached).toBe(true);
   expect(await receiver.evaluate(tile => getComputedStyle(tile, '::before').content)).toBe('none');
   expect(await receiver.evaluate(tile => getComputedStyle(tile, '::after').height === getComputedStyle(tile).height)).toBe(true);
-  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   await page.reload();
   settings = await notationSettings();

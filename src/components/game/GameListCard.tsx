@@ -39,7 +39,8 @@ export function GameListCard({
 }: GameListCardProps) {
   return (
     <Card
-      className={`group cursor-pointer hover:shadow-lg transition-shadow border-2 hover:border-accent-text overflow-hidden h-[72px] !py-0 !gap-0 ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
+      data-artwork-entry={game.id}
+      className={`group cursor-pointer hover:shadow-lg transition-[scale,translate,box-shadow,border-color] border-2 hover:border-accent-text overflow-hidden h-[72px] !py-0 !gap-0 motion-safe:hover:scale-[1.01] motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
       onClick={() => onSelect(game.id)}
     >
       <CardContent

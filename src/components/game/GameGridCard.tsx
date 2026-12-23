@@ -1,7 +1,6 @@
-import { PencilSimpleIcon, TrashIcon, UserIcon } from '@phosphor-icons/react';
-import defaultGameImage from '@/assets/images/defaultGame.jpg';
-import { CoverImage } from '@/components/shared/CoverImage';
+import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { FavoriteButton } from '@/components/shared/FavoriteButton';
+import { GridCardArtwork } from '@/components/shared/GridCardArtwork';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Game } from '@/lib/types';
@@ -31,7 +30,9 @@ export function GameGridCard({
 }: GameGridCardProps) {
   return (
     <Card
-      className={`group cursor-pointer hover:shadow-lg transition-all border-2 hover:border-accent-text overflow-hidden relative aspect-[3/4] !py-0 !gap-0 hover:scale-[1.03] ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
+      data-artwork-entry={game.id}
+      data-card-orientation="portrait"
+      className={`group @container relative cursor-pointer overflow-hidden border border-border bg-card !py-0 !gap-0 transition-[border-color,box-shadow,scale] hover:border-accent-text hover:shadow-lg motion-safe:hover:scale-[1.03] motion-reduce:transition-none aspect-[3/4] ${isSelected ? 'ring-2 ring-accent-text' : ''}`}
       onClick={() => onSelect(game.id)}
     >
       {isSelecting && (
@@ -55,72 +56,53 @@ export function GameGridCard({
           />
         </div>
       )}
-      <CoverImage
-        src={game.logoImage || defaultGameImage}
+      <GridCardArtwork
+        name={game.name}
+        src={game.logoImage}
         frameAspect={3 / 4}
         fit={game.coverFit}
         zoom={game.coverZoom}
         focalX={game.coverPanX}
         focalY={game.coverPanY}
-        className="absolute inset-0"
       />
-      <CardContent className="p-0 relative z-10 flex flex-col justify-end h-full">
+      <CardContent className="grid-card-caption absolute inset-x-0 bottom-0 z-10 border-t border-border px-2.5 py-2 @min-[180px]:px-3">
+        <h3 className="line-clamp-2 text-sm leading-tight font-bold break-words @min-[180px]:text-base">
+          {game.name}
+        </h3>
+        <p className="mt-1 text-xs leading-tight text-muted-foreground">
+          {charCount} {charCount === 1 ? 'character' : 'characters'}
+        </p>
+      </CardContent>
+      {!isSelecting && (
         <div
-          className="p-3 pt-16"
-          style={{
-            background:
-              'linear-gradient(to top, black 0%, rgba(0,0,0,0.95) 20%, rgba(0,0,0,0.75) 50%, rgba(0,0,0,0.35) 75%, transparent 100%)',
-          }}
+          className={`absolute top-1.5 right-1.5 flex gap-1 transition-opacity z-20 ${isMobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}
         >
-          <h3
-            className="font-bold text-white leading-tight mb-1"
-            style={{
-              fontSize: 'clamp(0.875rem, 1.1rem, 1.25rem)',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Edit ${game.name}`}
+            className="h-7 w-7 border border-border bg-card text-foreground hover:bg-accent cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(game);
             }}
           >
-            {game.name}
-          </h3>
-          <div className="flex items-center gap-3 text-sm text-gray-300">
-            <span className="flex items-center gap-1">
-              <UserIcon className="w-3.5 h-3.5" /> {charCount} characters
-            </span>
-          </div>
-        </div>
-        {!isSelecting && (
-          <div
-            className={`absolute top-1.5 right-1.5 flex gap-1 transition-opacity z-20 ${isMobile ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+            <PencilSimpleIcon className="w-4 h-4" weight="bold" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Delete ${game.name}`}
+            className="h-7 w-7 border border-border bg-card text-destructive hover:bg-accent cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(game);
+            }}
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Edit ${game.name}`}
-              className="h-7 w-7 text-blue-200 bg-blue-900/70 hover:text-white hover:!bg-blue-600 cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(game);
-              }}
-            >
-              <PencilSimpleIcon className="w-4 h-4" weight="bold" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Delete ${game.name}`}
-              className="h-7 w-7 text-red-200 bg-red-900/70 hover:text-white hover:!bg-red-600 cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(game);
-              }}
-            >
-              <TrashIcon className="w-4 h-4" weight="bold" />
-            </Button>
-          </div>
-        )}
-      </CardContent>
+            <TrashIcon className="w-4 h-4" weight="bold" />
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

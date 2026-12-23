@@ -17,7 +17,8 @@ test('updates retained combo icons immediately when an import changes its game p
   });
   await page.getByRole('heading', { name: 'Retained game', exact: true }).click();
   await page.getByRole('heading', { name: 'Retained fighter', exact: true }).click();
-  await page.getByTitle('Icons', { exact: true }).click();
+  await page.getByRole('button', { name: 'More options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Icon notation', exact: true }).click();
   await expect(page.getByRole('img', { name: 'Button 1, Attack 1', exact: true })).toHaveCount(0);
   const backup = { version: 1, exported: '2026-10-03', games: [{ id: 'retained-game', name: 'Retained game', buttonLayout: ['1', '2', '3', '4'], notationProfile: 'nrs', createdAt: 1, updatedAt: 1 }], characters: [], combos: [] };
   await page.getByRole('button', { name: 'Import data', exact: true }).click();
@@ -109,9 +110,12 @@ test('restores a playable local video and large legacy artwork through the curre
   });
   await page.getByRole('button', { name: 'Export data', exact: true }).click();
   await page.getByRole('switch', { name: 'Include demo videos', exact: true }).check();
+  await expect(page.getByRole('status', { name: 'Export summary' })).toHaveText('1 game · 1 character · 1 combo · ZIP');
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const bytes = await readFile((await (await downloading).path())!);
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.zip$/);
+  const bytes = await readFile((await download.path())!);
   expect(await page.evaluate(async () => {
     const path = '/src/lib/storage/indexedDbStorage.ts';
     const { db } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
@@ -262,6 +266,9 @@ test('streams a 384 MB video library with responsive progress and cancellation',
   await expect.poll(async () => (await read()).committing, { timeout: 90000 }).toBe(true);
   await expect(page.getByRole('button', { name: 'Cancel export', exact: true })).toBeDisabled();
   await expect(page.getByText('Saving completed backup…')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Saving completed backup…')).toBeVisible();
+  expect((await read()).aborted).toBe(false);
   await page.evaluate(() => (window as unknown as { finishExportCommit: () => void }).finishExportCommit());
   await expect.poll(async () => (await read()).closed).toBe(true);
   const completed = await read();
@@ -271,7 +278,8 @@ test('streams a 384 MB video library with responsive progress and cancellation',
   await page.getByRole('button', { name: 'Export data', exact: true }).click();
   await page.getByRole('switch', { name: 'Include demo videos', exact: true }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await page.getByRole('button', { name: 'Cancel export', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cancel export', exact: true })).toBeEnabled();
+  await page.keyboard.press('Escape');
   await expect.poll(async () => (await read()).aborted).toBe(true);
   await expect(page.getByRole('heading', { name: 'Exporting library', exact: true })).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Large export fixture', exact: true })).toBeVisible();

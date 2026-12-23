@@ -1,4 +1,3 @@
-import { SpinnerGapIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import {
   createContext,
@@ -8,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { DialogProgress } from '@/components/shared/DialogProgress';
 import {
   Dialog,
   DialogContent,
@@ -41,22 +41,19 @@ function ReparseProgressModal() {
   return (
     <Dialog open>
       <DialogContent
-        className="max-w-xs sm:max-w-sm"
+        className="max-w-[400px]"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
         hideCloseButton
       >
         <DialogHeader>
-          <DialogTitle>Updating Combo Parsing...</DialogTitle>
+          <DialogTitle accented>Updating Combo Parsing...</DialogTitle>
           <DialogDescription>
             notation.LABS is updating stored combos to match the latest notation
             parser. Please wait.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
-          <SpinnerGapIcon className="size-5 animate-spin" />
-          <span>Editing is temporarily disabled during this update.</span>
-        </div>
+        <DialogProgress label="Combo parsing progress" />
       </DialogContent>
     </Dialog>
   );

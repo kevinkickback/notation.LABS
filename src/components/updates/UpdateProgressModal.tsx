@@ -1,14 +1,15 @@
-import { SpinnerGapIcon, XIcon } from '@phosphor-icons/react';
-import { useCallback, useEffect, useState } from 'react';
-
+import { DialogProgress } from '@/components/shared/DialogProgress';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useSubmission } from '@/hooks/useSubmission';
+import { notify } from '@/lib/notifications';
 import type { UpdateStatus } from '@/lib/updater/ipcContract';
 
 interface UpdateProgressModalProps {
@@ -44,7 +45,6 @@ export function UpdateProgressModal({
   onRetry: downloadUpdate,
   onInstall: installUpdate,
 }: UpdateProgressModalProps) {
-  const [restartCountdown, setRestartCountdown] = useState<number | null>(null);
   const phase: UpdatePhase =
     status.update?.status === 'downloaded'
       ? 'downloaded'
@@ -55,52 +55,22 @@ export function UpdateProgressModal({
           : error || status.status === 'error'
             ? 'error'
             : 'downloading';
-  const percentage = status.progress?.percentage ?? 0;
+  const percentage = status.progress?.percentage;
   const bytesPerSecond = status.progress?.bytesPerSecond ?? 0;
   const total = status.progress?.total ?? 0;
   const transferred = status.progress?.transferred ?? 0;
 
-  useEffect(() => {
-    setRestartCountdown(open && phase === 'downloaded' ? 3 : null);
-  }, [open, phase]);
-
-  // Restart countdown
-  useEffect(() => {
-    if (restartCountdown === null || restartCountdown <= 0) return;
-
-    const timer = setTimeout(() => {
-      setRestartCountdown(restartCountdown - 1);
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [restartCountdown]);
-
-  // Auto-install when countdown reaches 0
-  useEffect(() => {
-    if (restartCountdown === 0) void installUpdate();
-  }, [installUpdate, restartCountdown]);
-
-  const handleCancel = useCallback(() => {
-    void cancelUpdate();
-  }, [cancelUpdate]);
-
-  const handleRetry = useCallback(() => {
-    void downloadUpdate();
-  }, [downloadUpdate]);
-
-  const handleDismiss = useCallback(() => {
-    onOpenChange(false);
-  }, [onOpenChange]);
+  const { pending: installing, submit: requestInstall } = useSubmission(
+    open,
+    version,
+  );
+  const dismiss = () => onOpenChange(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="w-full max-w-xs sm:max-w-sm p-3 sm:p-6"
-        onPointerDownOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
-      >
+      <DialogContent className="max-w-[400px]" hideCloseButton>
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle accented>
             {phase === 'downloading' && `Downloading v${version}...`}
             {phase === 'downloaded' && 'Update Ready'}
             {phase === 'error' && 'Update Failed'}
@@ -108,8 +78,11 @@ export function UpdateProgressModal({
           </DialogTitle>
           <DialogDescription>
             {phase === 'downloading' &&
-              'Please wait while the update is being downloaded.'}
-            {phase === 'downloaded' && `Restarting in ${restartCountdown}s...`}
+              'You can keep working while the update downloads.'}
+            {phase === 'downloaded' &&
+              (installing
+                ? 'Restarting to install the update…'
+                : 'Restart the app when you’re ready to install the update.')}
             {phase === 'error' &&
               (error ?? status.error ?? 'An error occurred during download.')}
             {phase === 'cancelled' && 'The download was cancelled.'}
@@ -117,62 +90,57 @@ export function UpdateProgressModal({
         </DialogHeader>
 
         {phase === 'downloading' && (
-          <div className="space-y-3">
-            {/* Progress bar */}
-            <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">
-              <div
-                className="bg-accent-text h-full rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(percentage, 100)}%` }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{percentage.toFixed(0)}%</span>
-              <span>
-                {formatBytes(transferred)} / {formatBytes(total)}
-              </span>
-              <span>{formatBytes(bytesPerSecond)}/s</span>
-            </div>
-
-            <div className="flex justify-end">
-              <Button variant="outline" size="sm" onClick={handleCancel}>
-                <XIcon size={14} className="mr-1" />
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {phase === 'downloaded' && (
-          <div className="flex items-center justify-center py-4">
-            <SpinnerGapIcon
-              size={24}
-              className="animate-spin text-accent-text"
+          <div className="space-y-2">
+            <DialogProgress
+              label="Update download progress"
+              value={percentage}
             />
-            <span className="ml-2 text-sm text-muted-foreground">
-              Installing update...
-            </span>
+            {percentage !== undefined && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{percentage.toFixed(0)}%</span>
+                <span>
+                  {formatBytes(transferred)} / {formatBytes(total)}
+                </span>
+                <span>{formatBytes(bytesPerSecond)}/s</span>
+              </div>
+            )}
           </div>
         )}
-
-        {phase === 'error' && (
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={handleDismiss}>
-              Dismiss
+        <DialogFooter className="flex-wrap">
+          <Button variant="outline" data-dialog-dismiss onClick={dismiss}>
+            {phase === 'downloading'
+              ? 'Continue working'
+              : phase === 'downloaded'
+                ? 'Later'
+                : 'Close'}
+          </Button>
+          {phase === 'downloading' && (
+            <Button
+              variant="ghost"
+              onClick={() => void cancelUpdate()}
+              disabled={status.status !== 'downloading'}
+            >
+              Cancel download
             </Button>
-            <Button variant="outline" size="sm" onClick={handleRetry}>
-              Retry
+          )}
+          {phase === 'downloaded' && (
+            <Button
+              disabled={installing}
+              onClick={() =>
+                void requestInstall(installUpdate, {
+                  onSuccess: () => {},
+                  onError: () =>
+                    notify.error('Could not restart to install the update.'),
+                })
+              }
+            >
+              Restart and install
             </Button>
-          </div>
-        )}
-
-        {phase === 'cancelled' && (
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={handleDismiss}>
-              Close
-            </Button>
-          </div>
-        )}
+          )}
+          {phase === 'error' && (
+            <Button onClick={() => void downloadUpdate()}>Retry</Button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

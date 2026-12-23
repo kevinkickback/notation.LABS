@@ -126,6 +126,7 @@ export const comboSchema = z.object({
 
 export const settingsSchema = z.object({
   colorTheme: z.enum(['light', 'dark']),
+  showArtworkBackground: z.boolean().optional(),
   fontFamily: z.enum([
     'system-ui',
     'jetbrains-mono',

@@ -10,6 +10,7 @@ import {
   TrashIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
+import type { CSSProperties } from 'react';
 import { ComboDisplay } from '@/components/combo/ComboDisplay';
 import { NotesMarkdown } from '@/components/shared/NotesMarkdown';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,7 @@ export function SortableComboCard({
     listeners,
     setNodeRef,
     setActivatorNodeRef,
+    active,
     transform,
     transition,
     isDragging,
@@ -65,11 +67,15 @@ export function SortableComboCard({
     <article
       ref={setNodeRef}
       aria-label={combo.name}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.5 : 1,
-      }}
+      data-combo-entry={combo.id}
+      data-sort-active={active ? '' : undefined}
+      style={
+        {
+          transform: CSS.Transform.toString(transform),
+          '--combo-dnd-transition': transition,
+          opacity: isDragging ? 0.5 : 1,
+        } as CSSProperties
+      }
       className={`combo-card ${isSelected ? 'is-selected' : ''} ${combo.outdated ? 'is-outdated' : ''}`}
     >
       <div className="combo-card-heading">

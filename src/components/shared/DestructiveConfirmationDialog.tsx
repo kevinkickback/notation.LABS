@@ -31,7 +31,12 @@ export function DestructiveConfirmationDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="confirmation-dialog">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle data-accented className="wrap-anywhere">
+            <span aria-hidden="true" className="mr-1.5 text-accent-text">
+              {'//'}
+            </span>
+            {title}
+          </AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

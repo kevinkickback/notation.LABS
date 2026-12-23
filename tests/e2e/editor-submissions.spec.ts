@@ -31,6 +31,8 @@ test('prevents repeated saves and keeps a new game editor open when an earlier s
   await expect(editor).toBeHidden();
   await openEditor();
   await expect(editor.getByLabel('Game Name', { exact: true })).toHaveValue('');
+  await expect(editor.getByRole('heading', { name: 'Add New Game', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(editor.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await page.evaluate(() => (window as unknown as { finishGameSave: () => void }).finishGameSave());
   await expect(editor.getByLabel('Game Name', { exact: true })).toBeEnabled();
@@ -52,7 +54,7 @@ test('keeps a comma-containing tag intact when editing and reloading a combo', a
     const { createGame } = await import(/* @vite-ignore */ gamePath) as typeof import('../../src/lib/application/gameCommands');
     const { createCharacter } = await import(/* @vite-ignore */ characterPath) as typeof import('../../src/lib/application/characterCommands');
     const { createCombo } = await import(/* @vite-ignore */ comboPath) as typeof import('../../src/lib/application/comboCommands');
-    const gameId = await createGame({ name: 'Tag game', buttonLayout: ['A'], notationProfile: 'standard' });
+    const gameId = await createGame({ name: 'Tag game', buttonLayout: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'], buttonColors: { A: '#e65382' }, notationProfile: 'standard' });
     const characterId = await createCharacter({ gameId, name: 'Tag fighter' });
     await createCombo({ characterId, name: 'Tag route', notation: 'A', tags: ['rock,paper', 'corner'] });
   });
@@ -63,6 +65,18 @@ test('keeps a comma-containing tag intact when editing and reloading a combo', a
   };
   await navigate();
   const editor = page.getByRole('dialog', { name: 'Edit Combo for Tag fighter', exact: true });
+  await page.setViewportSize({ width: 375, height: 800 });
+  const referenceLabel = editor.getByText('Available buttons:', { exact: true });
+  const buttonReference = editor.getByText('Available buttons:', { exact: true }).locator('..').getByText('A', { exact: true });
+  const previewButton = editor.getByRole('region', { name: 'Combo preview', exact: true }).getByText('A', { exact: true });
+  await expect(buttonReference).toHaveCSS('color', await previewButton.evaluate(element => getComputedStyle(element).color));
+  await expect(editor.getByRole('img', { name: 'Button A', exact: true }).locator('circle[stroke="currentColor"]')).toBeVisible();
+  await expect.poll(() => referenceLabel.evaluate(label => {
+    const firstButton = label.nextElementSibling?.querySelector('[role="img"]');
+    if (!firstButton) return Number.NEGATIVE_INFINITY;
+    return firstButton.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+  })).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(editor.getByText('rock,paper', { exact: true })).toBeVisible();
   await editor.getByLabel('Combo Name', { exact: true }).fill('Updated tag route');
   await editor.getByRole('button', { name: 'Update Combo', exact: true }).click();

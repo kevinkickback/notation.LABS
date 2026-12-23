@@ -148,8 +148,9 @@ export function NotationSettings() {
         <CardContent className="space-y-3">
           <Label>Button Style</Label>
           <p className="text-sm text-muted-foreground">
-            Shape of labeled attack buttons. Tekken’s attack icons highlight the
-            active button in your accent color.
+            Shape of attack button icons and the combo editor’s available
+            buttons. Tekken’s attack icons highlight the active button in your
+            accent color.
           </p>
           <RadioGroup
             aria-label="Button Style"

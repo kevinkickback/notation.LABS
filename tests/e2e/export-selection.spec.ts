@@ -28,9 +28,10 @@ test('shows partial selection for an empty character and exports that branch wit
   await game.click();
   await expect(game).toHaveAttribute('aria-checked', 'true');
   await expect(empty).toHaveAttribute('aria-checked', 'true');
-  await dialog.getByRole('button', { name: 'None', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
   await empty.click();
   await expect(game).toHaveAttribute('aria-checked', 'mixed');
+  await expect(dialog.getByRole('status', { name: 'Export summary' })).toHaveText('1 game · 1 character · 0 combos');
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Export', exact: true }).click();
   const saved = await download;

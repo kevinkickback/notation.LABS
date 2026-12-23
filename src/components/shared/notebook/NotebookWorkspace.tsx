@@ -26,7 +26,7 @@ const NotebookWorkspaceContext = createContext<{
 
 export function NotebookWorkspace({ children }: { children: ReactNode }) {
   const { notebookDockWidth = DEFAULT_DOCK_WIDTH } = useSettings();
-  const { main, footer, scroll } = useWorkspaceLayout();
+  const { main, footer, scroll, header } = useWorkspaceLayout();
   const { setSetting } = useSettingsActions();
   const [triggerTarget, setTriggerTarget] = useState<HTMLDivElement | null>(
     null,
@@ -75,12 +75,13 @@ export function NotebookWorkspace({ children }: { children: ReactNode }) {
     observer.observe(workspace);
     if (container) observer.observe(container);
     if (footer) observer.observe(footer);
+    if (header) observer.observe(header);
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [workspace, main, footer, scroll]);
+  }, [workspace, main, footer, scroll, header]);
   return (
     <NotebookWorkspaceContext.Provider
       value={{

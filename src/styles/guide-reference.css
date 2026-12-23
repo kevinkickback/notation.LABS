@@ -21,18 +21,14 @@
   margin-bottom: 16px;
 }
 .guide-reference .guide-directions-layout {
+  display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
-  gap: 24px;
+  align-items: start;
+  gap: 12px 20px;
   margin-top: 16px;
 }
-.guide-reference .guide-direction-board,
-.guide-reference .guide-direction-rules {
-  min-width: 0;
-}
-.guide-reference .guide-direction-board {
-  position: sticky;
-  top: 0;
-  align-self: start;
+.guide-reference .guide-direction-continuation {
+  margin-top: 12px;
 }
 .guide-reference .guide-direction-pad {
   background: var(--card);
@@ -87,7 +83,7 @@
   font-size: 0.75rem;
 }
 .guide-reference .guide-direction-rules .guide-entries {
-  gap: 0 20px;
+  grid-template-columns: 1fr;
 }
 .guide-reference .guide-examples {
   grid-template-columns: 1fr;
@@ -114,23 +110,15 @@
   color: var(--muted-foreground);
 }
 @container guide-reference (max-width: 560px) {
-  .guide-reference .guide-directions-layout {
-    gap: 20px;
-  }
   .guide-reference .guide-direction-rules .guide-entries dt {
     margin-bottom: 4px;
-  }
-  .guide-reference .guide-direction-rules .guide-entries {
-    grid-template-columns: 1fr;
   }
 }
 @container guide-reference (max-width: 420px) {
   .guide-reference .guide-directions-layout {
-    grid-template-columns: 1fr;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .guide-reference .guide-direction-board {
-    position: static;
     width: min(216px, 100%);
   }
   .guide-reference .guide-entries {

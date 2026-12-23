@@ -14,7 +14,7 @@ export function createGame(input: CreateGameInput): Promise<string> {
 
 export function updateGame(
   gameId: string,
-  updates: UpdateGameInput,
+  updates: UpdateGameInput | ((game: Game) => UpdateGameInput | undefined),
 ): Promise<void> {
   return indexedDbStorage.games.update(gameId, updates);
 }

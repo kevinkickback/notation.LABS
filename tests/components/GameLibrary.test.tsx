@@ -115,7 +115,8 @@ describe('GameLibrary', () => {
 
   it('shows the library heading, total, and game cards', () => {
     render(<GameLibrary games={mockGames} />);
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/^Game Library\s*3$/);
+    expect(screen.getByRole('heading', { name: 'Game Library', level: 2 })).not.toBeNull();
+    expect(screen.getByPlaceholderText('Search 3 games...')).not.toBeNull();
     expect(screen.getByText('Street Fighter 6')).not.toBeNull();
     expect(screen.getByText('Guilty Gear Strive')).not.toBeNull();
     expect(screen.getByText('Tekken 8')).not.toBeNull();
@@ -180,9 +181,8 @@ describe('GameLibrary', () => {
     const user = userEvent.setup();
     render(<GameLibrary games={mockGames} />);
 
-    await user.click(screen.getByRole('button', { name: /view/i }));
-    await user.click(screen.getByRole('button', { name: 'List' }));
-    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'More library actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'List view' }));
 
     const favorite = screen.getByRole('button', {
       name: 'Add to favorites: Street Fighter 6',
@@ -213,10 +213,11 @@ describe('GameLibrary', () => {
     const user = userEvent.setup();
     render(<GameLibrary games={mockGames} />);
 
-    const searchInput = screen.getByPlaceholderText('Search games...');
+    const searchInput = screen.getByRole('searchbox', { name: 'Search games' });
     await user.type(searchInput, 'tekken');
 
     expect(screen.getByText('Tekken 8')).not.toBeNull();
+    expect(screen.getByText('1 of 3 games', { exact: true })).not.toBeNull();
     expect(screen.queryByText('Street Fighter 6')).toBeNull();
     expect(screen.queryByText('Guilty Gear Strive')).toBeNull();
   });
@@ -225,8 +226,8 @@ describe('GameLibrary', () => {
     const user = userEvent.setup();
     render(<GameLibrary games={mockGames} />);
 
-    await user.click(screen.getByRole('button', { name: /more options/i }));
-    await user.click(screen.getByText('Select Games'));
+    await user.click(screen.getByRole('button', { name: 'More library actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Select Games' }));
     await user.click(screen.getByRole('button', { name: /select all/i }));
     await user.click(screen.getByRole('button', { name: /^delete$/i }));
     await user.click(

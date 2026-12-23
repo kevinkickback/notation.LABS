@@ -72,11 +72,14 @@ export function CharacterSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="search-dialog max-w-[691px] flex flex-col overflow-hidden">
+      <DialogContent
+        hideCloseButton
+        className="search-dialog max-w-[691px] flex flex-col overflow-hidden"
+      >
         <DialogHeader>
-          <DialogTitle>Search Character Images</DialogTitle>
-          <DialogDescription className="sr-only">
-            Search and select an image to use as the character portrait.
+          <DialogTitle accented>Search Character Images</DialogTitle>
+          <DialogDescription>
+            Choose an image to preview it in the editor before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -171,7 +174,11 @@ export function CharacterSearchDialog({
               ? `${results.length} results`
               : 'Choose an image to apply it'}
           </span>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="outline"
+            data-dialog-dismiss
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
         </DialogFooter>

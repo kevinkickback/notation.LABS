@@ -103,9 +103,9 @@ export function NotationGuide({
       )}
       <DialogContent className="notation-guide-dialog max-w-[922px] flex flex-col overflow-hidden">
         <DialogHeader>
-          <DialogTitle>Combo Notation Guide</DialogTitle>
-          <DialogDescription className="sr-only">
-            Look up an input. Try a sequence. See how it reads.
+          <DialogTitle accented>Combo Notation Guide</DialogTitle>
+          <DialogDescription>
+            Look up an input or try a sequence in the live preview.
           </DialogDescription>
         </DialogHeader>
         <Tabs
@@ -203,9 +203,10 @@ function DirectionsCard({
   entries: GuideEntry[];
 }) {
   const profileDefinition = getNotationProfileDefinition(profile);
+  const sideRuleCount = 4;
 
   return (
-    <section className="guide-section">
+    <section className="guide-section guide-directions">
       <header>
         <h3>Directions</h3>
         <p className="guide-section-description">
@@ -249,9 +250,14 @@ function DirectionsCard({
           <h4 className="text-xs font-medium text-muted-foreground">
             Parsing Rules
           </h4>
-          <GuideGrid entries={entries} />
+          <GuideGrid entries={entries.slice(0, sideRuleCount)} />
         </div>
       </div>
+      {entries.length > sideRuleCount && (
+        <div className="guide-direction-continuation">
+          <GuideGrid entries={entries.slice(sideRuleCount)} />
+        </div>
+      )}
     </section>
   );
 }

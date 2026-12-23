@@ -1,10 +1,11 @@
-import { SpinnerGapIcon } from '@phosphor-icons/react';
 import { useEffect, useId, useState } from 'react';
+import { DialogProgress } from '@/components/shared/DialogProgress';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -31,18 +32,20 @@ export function ImportProgressModal({
   warning,
 }: ImportProgressModalProps) {
   const isVideoPhase = phase === 'videos' && total !== null && total > 0;
-  const pct = isVideoPhase ? Math.round((current / total) * 100) : 0;
 
   return (
     <Dialog open>
       <DialogContent
-        className="max-w-xs sm:max-w-sm"
+        className="max-w-[400px]"
         onPointerDownOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          event.preventDefault();
+          if (phase !== 'committing') onCancel();
+        }}
         hideCloseButton
       >
         <DialogHeader>
-          <DialogTitle>Importing…</DialogTitle>
+          <DialogTitle accented>Importing…</DialogTitle>
           <DialogDescription>
             {phase === 'committing'
               ? 'Saving the restored library. Please wait…'
@@ -53,33 +56,27 @@ export function ImportProgressModal({
                   : `Importing video ${current} of ${total}…`}
           </DialogDescription>
         </DialogHeader>
-        {isVideoPhase ? (
-          <div className="space-y-2 pt-1">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-accent-text transition-all duration-200"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <p className="text-right text-xs text-muted-foreground">{pct}%</p>
-          </div>
-        ) : (
-          <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
-            <SpinnerGapIcon className="size-5 animate-spin" />
-            <span>This can take a bit for large backups.</span>
-          </div>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {(bytesProcessed / 1024 / 1024).toFixed(1)} MB processed
-        </p>
+        <div className="space-y-2">
+          <DialogProgress
+            label="Import progress"
+            value={isVideoPhase ? Math.min(current, total) : undefined}
+            max={isVideoPhase ? total : 1}
+          />
+          <p className="text-xs text-muted-foreground">
+            {(bytesProcessed / 1024 / 1024).toFixed(1)} MB processed
+          </p>
+        </div>
         {warning && <p className="text-sm text-muted-foreground">{warning}</p>}
-        <Button
-          variant="outline"
-          onClick={onCancel}
-          disabled={phase === 'committing'}
-        >
-          Cancel import
-        </Button>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            data-dialog-dismiss
+            onClick={onCancel}
+            disabled={phase === 'committing'}
+          >
+            Cancel import
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -104,9 +101,13 @@ export function ImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[518px]">
+      <DialogContent
+        className="max-w-[518px]"
+        hideCloseButton
+        initialFocus="title"
+      >
         <DialogHeader>
-          <DialogTitle>Import Data</DialogTitle>
+          <DialogTitle accented>Import Data</DialogTitle>
           <DialogDescription className="sr-only">
             Choose what to include, then select a backup file.
           </DialogDescription>
@@ -145,14 +146,19 @@ export function ImportDialog({
               onCheckedChange={setIncludeSettings}
             />
           </div>
-
+        </div>
+        <DialogFooter>
           <Button
-            onClick={() => onChooseFile(includeVideos, includeSettings)}
-            className="w-full"
+            data-dialog-dismiss
+            variant="outline"
+            onClick={() => onOpenChange(false)}
           >
+            Cancel
+          </Button>
+          <Button onClick={() => onChooseFile(includeVideos, includeSettings)}>
             Choose backup file
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -1,9 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { CharacterView } from '@/components/character/CharacterView';
 import { ComboView } from '@/components/combo/ComboView';
 import { GameLibrary } from '@/components/game/GameLibrary';
 import { BreadcrumbBar } from '@/components/header/BreadcrumbBar';
 import { Header } from '@/components/header/Header';
+import { SettingsPage } from '@/components/settings/SettingsPage';
 import { WorkspaceStatus } from '@/components/shared/WorkspaceStatus';
 import { AppLoadingOverlay } from '@/components/workbench/AppLoadingOverlay';
 import { WorkspaceFrame } from '@/components/workbench/WorkspaceFrame';
@@ -23,6 +31,32 @@ function App() {
   const initialization = useSettingsInitialization();
   const [starting, setStarting] = useState(true);
   const [queryAttempt, setQueryAttempt] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const workspaceScroll = useRef<HTMLDivElement>(null);
+  const settingsTitle = useRef<HTMLHeadingElement>(null);
+  const returnTo = useRef<{ opener: HTMLElement; scrollTop: number }>(null);
+  const openSettings = (opener: HTMLElement) => {
+    if (settingsOpen) return;
+    returnTo.current = {
+      opener,
+      scrollTop: workspaceScroll.current?.scrollTop ?? 0,
+    };
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => setSettingsOpen(false);
+  useLayoutEffect(() => {
+    const scroll = workspaceScroll.current;
+    if (!scroll) return;
+    if (settingsOpen) {
+      scroll.scrollTop = 0;
+      settingsTitle.current?.focus({ preventScroll: true });
+    } else if (returnTo.current) {
+      const { opener, scrollTop } = returnTo.current;
+      returnTo.current = null;
+      scroll.scrollTop = scrollTop;
+      opener.focus({ preventScroll: true });
+    }
+  }, [settingsOpen]);
   const finishStartup = useCallback(() => setStarting(false), []);
   const {
     status: updateStatus,
@@ -118,32 +152,52 @@ function App() {
       >
         {!workspaceBlocked && (
           <WorkspaceFrame
+            scrollRef={workspaceScroll}
+            page={
+              settingsOpen
+                ? 'settings'
+                : page?.characterId
+                  ? 'combos'
+                  : page?.gameId
+                    ? 'roster'
+                    : 'library'
+            }
             header={
               <>
-                <Header activeGame={selectedGame} />
+                <Header
+                  activeGame={selectedGame}
+                  settingsOpen={settingsOpen}
+                  onOpenSettings={openSettings}
+                />
                 <BreadcrumbBar
                   selectedGame={selectedGame}
                   selectedCharacter={selectedCharacter}
+                  onBackFromSettings={settingsOpen ? closeSettings : undefined}
                 />
               </>
             }
             footer={<WorkspaceStatus />}
-            aria-busy={!pageIsCurrent}
-            inert={!pageIsCurrent}
+            aria-busy={!settingsOpen && !pageIsCurrent}
+            inert={!settingsOpen && !pageIsCurrent}
           >
-            {page && !page.gameId && <GameLibrary games={page.games} />}
+            <div hidden={settingsOpen} inert={settingsOpen}>
+              {page && !page.gameId && <GameLibrary games={page.games} />}
 
-            {page?.gameId && !page.characterId && selectedGame && (
-              <CharacterView game={selectedGame} characters={page.characters} />
-            )}
-
-            {page?.characterId && selectedGame && selectedCharacter && (
-              <ComboView
-                game={selectedGame}
-                character={selectedCharacter}
-                combos={page.combos}
-              />
-            )}
+              {page?.gameId && !page.characterId && selectedGame && (
+                <CharacterView
+                  game={selectedGame}
+                  characters={page.characters}
+                />
+              )}
+              {page?.characterId && selectedGame && selectedCharacter && (
+                <ComboView
+                  game={selectedGame}
+                  character={selectedCharacter}
+                  combos={page.combos}
+                />
+              )}
+            </div>
+            {settingsOpen && <SettingsPage titleRef={settingsTitle} />}
           </WorkspaceFrame>
         )}
       </div>

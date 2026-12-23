@@ -42,7 +42,13 @@ function subscribeToConnection(onChange: () => void) {
 const isConnected = () => navigator.onLine;
 
 export function WorkspaceStatus() {
-  const { status, knownUpdate, showAvailableUpdate } = useUpdater();
+  const {
+    status,
+    knownUpdate,
+    downloadStarting,
+    downloadError,
+    showAvailableUpdate,
+  } = useUpdater();
   const [version, setVersion] = useState(__APP_VERSION__);
   const online = useSyncExternalStore(subscribeToConnection, isConnected);
   useEffect(() => {
@@ -63,20 +69,28 @@ export function WorkspaceStatus() {
   const displayedStatus =
     status.update?.status === 'downloaded'
       ? 'downloaded'
-      : checkUnavailable && knownUpdate
-        ? knownUpdate.status
-        : status.status;
+      : downloadStarting
+        ? 'downloading'
+        : downloadError
+          ? 'error'
+          : checkUnavailable && knownUpdate
+            ? knownUpdate.status
+            : status.status;
   const updateState =
     displayedStatus === 'not-available'
       ? 'current'
       : displayedStatus === 'error'
         ? 'error'
         : 'active';
-  const offlineMessage = checkUnavailable && !knownUpdate;
+  const offlineMessage =
+    checkUnavailable && !knownUpdate && !downloadStarting && !downloadError;
   const updateMessage = offlineMessage
     ? 'Offline · updates unavailable'
-    : updateLabel(status, displayedStatus);
+    : downloadStarting && displayedStatus === 'downloading'
+      ? 'Starting update download…'
+      : updateLabel(status, displayedStatus);
   const detail =
+    downloadError ||
     status.error ||
     (checkUnavailable
       ? 'Connect to the internet to check for updates'
@@ -88,7 +102,12 @@ export function WorkspaceStatus() {
         <span className="workspace-version" title="App version">
           v{version}
         </span>
-        {displayedStatus === 'available' || displayedStatus === 'downloaded' ? (
+        {updateMessage &&
+        (displayedStatus === 'available' ||
+          displayedStatus === 'downloaded' ||
+          displayedStatus === 'downloading' ||
+          ((displayedStatus === 'error' || displayedStatus === 'cancelled') &&
+            knownUpdate)) ? (
           <button
             type="button"
             onClick={() => showAvailableUpdate(status.update)}

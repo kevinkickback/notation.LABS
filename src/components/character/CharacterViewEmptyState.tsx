@@ -16,7 +16,7 @@ export function CharacterViewEmptyState({
 }: CharacterViewEmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
-      <div className="w-24 h-24 rounded-full bg-accent/10 flex items-center justify-center">
+      <div className="w-24 h-24 rounded-lg bg-accent/10 flex items-center justify-center">
         <UserIcon className="w-12 h-12 text-accent" />
       </div>
 
