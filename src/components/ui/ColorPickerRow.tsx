@@ -1,5 +1,5 @@
 import { ArrowClockwiseIcon, TrashIcon } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface ColorPickerRowProps {
   label: string;
@@ -18,11 +18,7 @@ export function ColorPickerRow({
   onReset,
   resetDisabled,
 }: ColorPickerRowProps) {
-  const [editHex, setEditHex] = useState(value);
-
-  useEffect(() => {
-    setEditHex(value);
-  }, [value]);
+  const [editHex, setEditHex] = useState<string | null>(null);
 
   return (
     <div className="flex items-center gap-2">
@@ -42,20 +38,18 @@ export function ColorPickerRow({
       <input
         type="text"
         aria-label={`Hex color for ${label}`}
-        value={editHex}
-        onChange={(e) => setEditHex(e.target.value)}
+        value={editHex ?? value}
+        onChange={(e) => {
+          const draft = e.target.value;
+          setEditHex(draft);
+          const trimmed = draft.trim();
+          const hex = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+          if (/^#[0-9a-fA-F]{6}$/.test(hex)) onChange(hex);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
-        onBlur={(e) => {
-          let val = e.target.value.trim();
-          if (!val.startsWith('#')) val = `#${val}`;
-          if (/^#[0-9a-fA-F]{6}$/.test(val)) {
-            onChange(val);
-          } else {
-            setEditHex(value);
-          }
-        }}
+        onBlur={() => setEditHex(null)}
         className="text-xs font-mono w-[4.5rem] bg-transparent border-b border-dashed border-muted-foreground/40 focus:outline-none focus:border-accent-text"
       />
       {onReset && (

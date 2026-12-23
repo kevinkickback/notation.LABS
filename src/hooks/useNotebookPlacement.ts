@@ -156,16 +156,18 @@ export function useNotebookPlacement({
       setToolbarBounds({
         left,
         right,
-        bottom: bottom + (scrollArea?.scrollTop ?? 0),
+        bottom,
         triggerLeft: toolbarTrigger.getBoundingClientRect().left,
       });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(toolbar);
+    scrollArea?.addEventListener('scroll', measure, { passive: true });
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
+      scrollArea?.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
     };
   }, [enabled, isDocked, isOpen, notebookFloatingPosition, toolbarTrigger]);

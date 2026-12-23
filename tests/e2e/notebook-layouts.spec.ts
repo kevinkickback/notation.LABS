@@ -38,6 +38,39 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Notes & Resources', exact: true })).toBeVisible();
 });
 
+test('positions the floating notebook from the visible toolbar in a scrolled workspace', async ({ page }) => {
+  await page.evaluate(async () => {
+    const path = '/src/lib/storage/indexedDbStorage.ts';
+    const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+    const fighter = (await indexedDbStorage.characters.getAll()).find(character => character.name === 'Ryu');
+    if (!fighter) throw new Error('Missing Ryu fixture');
+    for (let index = 0; index < 10; index++) {
+      await indexedDbStorage.combos.add({ characterId: fighter.id, name: `Route ${index}`, notation: '5M', parsedNotation: [], tags: [] });
+    }
+  });
+  await expect(page.getByRole('article', { name: 'Route 9', exact: true })).toBeAttached();
+  const scrollArea = page.locator('.workspace-scroll-area');
+  await scrollArea.evaluate(element => { element.scrollTop = 96; });
+  await expect.poll(() => scrollArea.evaluate(element => element.scrollTop)).toBe(96);
+
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('combobox', { name: 'Search commands' });
+  await search.fill('open notes & resources');
+  await search.press('Enter');
+  const notebook = page.getByRole('dialog', { name: 'Ryu Notebook' });
+  const toolbar = page.getByRole('region', { name: 'Combo controls' });
+  const checkPosition = async () => {
+    const controls = await toolbar.boundingBox();
+    if (!controls) throw new Error('Missing combo toolbar');
+    await expect.poll(async () => Math.round((await notebook.boundingBox())?.y ?? 0))
+      .toBe(Math.round(Math.max(88, controls.y + controls.height + 8)));
+  };
+  await expect(notebook).toBeVisible();
+  await checkPosition();
+  await scrollArea.evaluate(element => { element.scrollTop = 144; });
+  await checkPosition();
+});
+
   test('Drawer supports notes and resource editing at every breakpoint', async ({ page }, testInfo) => {
     await page.getByRole('button', { name: 'Notes & Resources', exact: true }).click();
     const surface = page.getByRole('dialog', { name: 'Ryu Notebook' });

@@ -60,15 +60,15 @@ test('picks the game for editors in the library and uses the current game on the
   await reset.click();
   await expect(color).toHaveValue('#335577');
   await expect(otherColor).toHaveValue('#2468ac');
-  await color.fill('#3479a5');
-  await color.press('Enter');
-  await expect(colors.getByLabel('Choose color for B1', { exact: true })).toHaveValue('#3479a5');
   const newButton = buttons.getByRole('textbox', { name: 'Button name' });
   await newButton.fill('LP');
   await newButton.press('Enter');
   await expect(colors.getByRole('textbox', { name: 'Hex color for LP' })).toBeAttached();
   await expect(colors.getByRole('button', { name: 'Reset color for LP', exact: true })).toBeDisabled();
   await page.setViewportSize({ width: 1280, height: 720 });
+  await color.fill('3479a');
+  await expect(colors.getByLabel('Choose color for B1', { exact: true })).toHaveValue('#335577');
+  await color.press('5');
   await page.keyboard.press('Escape');
   await expect(shortcut).toBeFocused();
 
