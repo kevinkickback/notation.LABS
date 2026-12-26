@@ -17,7 +17,14 @@ pub async fn open_windows_handoff(app: tauri::AppHandle) -> Result<Option<u64>, 
 
 fn open_handoff(app: &tauri::AppHandle) -> Result<Option<u64>, String> {
     let state = app.state::<WindowsHandoff>();
-    if crate::electron_profile::available() {
+    // An explicit snapshot belongs to the running Electron bridge. Direct
+    // migrations, including Windows verification with an empty ID, read disk.
+    let staged_snapshot = app
+        .state::<crate::Verification>()
+        .0
+        .as_ref()
+        .is_some_and(|id| !id.is_empty());
+    if crate::electron_profile::available() && !staged_snapshot {
         #[cfg(windows)]
         let config =
             crate::electron_profile::roaming_directory().map_err(|error| error.to_string())?;

@@ -55,7 +55,8 @@ const native: Transport = {
     if (downloading || status.status === 'downloaded')
       return Promise.resolve(success(status));
     if (check) return check;
-    publish({ status: 'checking', update: null });
+    const previous = status.update;
+    publish({ status: 'checking', update: previous });
     check = invoke<{ version: string; notes: string | null } | null>(
       'check_native_update',
     )
@@ -79,7 +80,7 @@ const native: Transport = {
       )
       .catch((error) =>
         success(
-          publish({ status: 'error', update: null, error: message(error) }),
+          publish({ status: 'error', update: previous, error: message(error) }),
         ),
       )
       .finally(() => {

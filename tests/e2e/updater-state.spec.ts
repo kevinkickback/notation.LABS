@@ -11,6 +11,7 @@ test('checks, downloads, and installs a native update through the shared control
         transformCallback: () => 1,
         invoke: async (command: string, data?: { version?: string }) => {
           if (command === 'check_native_update') {
+            if (operations.includes('check')) throw new Error('Offline');
             operations.push('check');
             return { version: '2.0.0', notes: 'Native update notes' };
           }
@@ -32,6 +33,15 @@ test('checks, downloads, and installs a native update through the shared control
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Check Now', exact: true }).click();
   await expect(page.getByText('Native update notes', { exact: true })).toBeVisible();
+  const recheck = await page.evaluate(async () => {
+    const path = '/src/lib/updater/desktopUpdater.ts';
+    const { desktopUpdater } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/updater/desktopUpdater');
+    return desktopUpdater()?.checkForUpdate();
+  });
+  expect(recheck?.data).toMatchObject({
+    status: 'error',
+    update: { version: '2.0.0', changelog: 'Native update notes' },
+  });
   await page.getByRole('button', { name: 'Download Update' }).click();
   await page.getByRole('button', { name: 'Update ready to install', exact: true }).click();
   await page.getByRole('button', { name: 'Restart and install' }).click();

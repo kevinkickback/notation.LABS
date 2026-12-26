@@ -48,8 +48,10 @@ jobs:
         env:
           APPLE_SIGNING_IDENTITY: '-'
           REHEARSAL_MACHINE: ${{ matrix.machine }}
+          NOTATION_PROFILE_READER: /usr/bin/false
         run: |
           test "$(uname -m)" = "$REHEARSAL_MACHINE"
+          # Verification must use the staged archive even with an embedded reader.
           npm run build:tauri -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
       - name: Verify snapshot rejection, recovery, and restart
         run: |

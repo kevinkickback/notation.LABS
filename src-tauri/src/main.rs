@@ -15,6 +15,13 @@ mod windows_transition;
 
 struct Verification(Option<String>);
 
+fn is_external_web_link(url: &tauri::Url) -> bool {
+    url.scheme() == "https"
+        && url.host_str().is_some_and(|host| host != "tauri.localhost")
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
 #[tauri::command]
 async fn cleanup_migrated_electron() -> Result<(), String> {
     #[cfg(target_os = "linux")]
@@ -214,7 +221,14 @@ fn main() {
                     };
                     url.scheme() == scheme && url.host_str() == Some(host) && url.port().is_none()
                 })
-                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_new_window(move |url, _| {
+                    if !verifying && is_external_web_link(&url) {
+                        if let Err(error) = open::that_detached(url.as_str()) {
+                            eprintln!("Could not open the link in the system browser: {error}");
+                        }
+                    }
+                    NewWindowResponse::Deny
+                })
                 .build()?;
             Ok(())
         })
@@ -231,4 +245,19 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_only_external_https_links_without_credentials() {
+        let allowed = |url| is_external_web_link(&tauri::Url::parse(url).unwrap());
+        assert!(allowed("https://github.com/kevinkickback/notation.LABS"));
+        assert!(!allowed("https://tauri.localhost/"));
+        assert!(!allowed("https://user:secret@example.org/"));
+        assert!(!allowed("http://example.org/"));
+        assert!(!allowed("file:///tmp/example.html"));
+    }
 }

@@ -84,6 +84,11 @@ Section "Uninstall"
     SetRegView 32
   ${EndIf}
   Delete "$INSTDIR\Notation Labs.exe"
+  ${If} ${FileExists} "$INSTDIR\Notation Labs.exe"
+    SetErrorLevel 1
+    MessageBox MB_OK|MB_ICONSTOP "Close Notation Labs, then run the uninstaller again." /SD IDOK
+    Abort
+  ${EndIf}
   Delete "$INSTDIR\Uninstall Notation Labs.exe"
   Delete "$SMPROGRAMS\Notation Labs.lnk"
   DeleteRegKey HKCU "${APP_KEY}"
