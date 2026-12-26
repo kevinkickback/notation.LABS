@@ -116,7 +116,9 @@ describe('workflow policy', () => {
       workflow.indexOf('\n  native-build:'),
       workflow.indexOf('\n  native-release-assets:'),
     );
-    expect(nativeBuild).toContain('environment: tauri-release-signing');
+    expect(nativeBuild).toContain(
+      'environment:\n      name: tauri-release-signing\n      deployment: false',
+    );
     expect(nativeBuild).toContain('npm run build:native-release');
     expect(nativeBuild).not.toContain('GH_TOKEN');
     expect(nativeBuild).not.toContain('contents: write');
