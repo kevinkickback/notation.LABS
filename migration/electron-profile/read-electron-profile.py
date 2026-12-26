@@ -17,7 +17,7 @@ from pathlib import Path
 from ccl_chromium_reader.ccl_chromium_indexeddb import IndexedDb, WrappedDatabase
 from ccl_chromium_reader.serialization_formats.ccl_blink_value_deserializer import BlobIndex
 from ccl_chromium_reader.serialization_formats.ccl_v8_value_deserializer import Deserializer
-from ccl_chromium_reader.storage_formats.ccl_leveldb import KeyState, ManifestFile
+from ccl_chromium_reader.storage_formats.ccl_leveldb import KeyState, ManifestFile, RawLevelDb
 
 STORES = {
     'games', 'characters', 'combos', 'settings', 'demoVideos', 'mediaPayloads',
@@ -27,6 +27,13 @@ MAX_DB = 512 * 1024 * 1024
 MAX_VIDEO_BYTES = 16 * 1024 * 1024 * 1024
 MAX_RECORD = 100 * 1024 * 1024
 MAX_SERIALIZED_RECORD = 512 * 1024 * 1024
+DATA_FILE_PATTERN = r'([0-9]{6,})\.(log|ldb|sst)'
+MANIFEST_FILE_PATTERN = r'MANIFEST-([0-9]{6,})'
+
+# LevelDB pads file numbers to at least six digits. Use the same patterns for
+# snapshot selection and the pinned decoder so it cannot skip a copied file.
+RawLevelDb.DATA_FILE_PATTERN = DATA_FILE_PATTERN + '$'
+ManifestFile.MANIFEST_FILENAME_PATTERN = MANIFEST_FILE_PATTERN + '$'
 
 
 def check_path(path, directory=False):
@@ -60,7 +67,7 @@ def copy_database(source, target):
     if check_path(current).st_size > 128:
         raise ValueError('Invalid Electron database pointer.')
     manifest = current.read_text(encoding='ascii').strip()
-    if not re.fullmatch(r'MANIFEST-\d{6,}', manifest):
+    if not re.fullmatch(MANIFEST_FILE_PATTERN, manifest):
         raise ValueError('Invalid Electron database manifest.')
 
     remaining = MAX_DB
@@ -99,7 +106,7 @@ def copy_database(source, target):
     for index, entry in enumerate(source.iterdir()):
         if index >= 8192:
             raise ValueError('The Electron database has too many files.')
-        match = re.fullmatch(r'(\d{6})\.(log|ldb|sst)', entry.name)
+        match = re.fullmatch(DATA_FILE_PATTERN, entry.name)
         if not match:
             continue
         number = int(match[1])
