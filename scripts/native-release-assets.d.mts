@@ -1,5 +1,11 @@
 export const nativeFeed: string;
-export const publicKeyFile: string;
+export const releaseSuffixes: {
+  windows: string;
+  appImage: string;
+  deb: string;
+  macInstaller: string;
+  macUpdate: string;
+};
 export function isStableVersion(version: unknown): version is string;
 export function releaseKey(): string;
 export function writeTransitionUpdateMetadata(
@@ -9,7 +15,6 @@ export function writeTransitionUpdateMetadata(
 export function assembleRelease(options: {
   version: string;
   transition?: boolean;
-  publicKey: string;
   native: string;
   output: string;
   notes?: string;

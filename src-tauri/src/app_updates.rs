@@ -53,19 +53,19 @@ fn target(
 ) -> Option<(&'static str, &'static str)> {
     match (os, arch, package) {
         ("windows", "x86_64", _) if shared_windows => {
-            Some(("windows-x86_64-nsis", "-Win-Tauri.exe"))
+            Some(("windows-x86_64-nsis", "-win-x64-setup.exe"))
         }
         ("linux", "x86_64", Some(BundleType::AppImage)) => {
-            Some(("linux-x86_64-appimage", "-Linux-Tauri.AppImage"))
+            Some(("linux-x86_64-appimage", "-linux-x64.AppImage"))
         }
         ("linux", "x86_64", Some(BundleType::Deb)) => {
-            Some(("linux-x86_64-deb", "-Linux-Tauri.deb"))
+            Some(("linux-x86_64-deb", "-linux-x64.deb"))
         }
         ("macos", "aarch64", Some(BundleType::App)) => {
-            Some(("darwin-aarch64-app", "-Mac-Tauri.app.tar.gz"))
+            Some(("darwin-aarch64-app", "-mac-universal.app.tar.gz"))
         }
         ("macos", "x86_64", Some(BundleType::App)) => {
-            Some(("darwin-x86_64-app", "-Mac-Tauri.app.tar.gz"))
+            Some(("darwin-x86_64-app", "-mac-universal.app.tar.gz"))
         }
         _ => None,
     }
@@ -328,9 +328,9 @@ mod tests {
 
     #[test]
     fn accepts_only_the_release_asset_for_the_requested_version_and_package() {
-        let url = Url::parse("https://github.com/kevinkickback/notation.LABS/releases/download/v1.10.0/Notation-Labs-1.10.0-Linux-Tauri.deb").unwrap();
-        assert!(correct_asset(&url, "1.10.0", "-Linux-Tauri.deb"));
-        assert!(!correct_asset(&url, "1.10.1", "-Linux-Tauri.deb"));
-        assert!(!correct_asset(&url, "1.10.0", "-Linux-Tauri.AppImage"));
+        let url = Url::parse("https://github.com/kevinkickback/notation.LABS/releases/download/v1.10.0/Notation-Labs-1.10.0-linux-x64.deb").unwrap();
+        assert!(correct_asset(&url, "1.10.0", "-linux-x64.deb"));
+        assert!(!correct_asset(&url, "1.10.1", "-linux-x64.deb"));
+        assert!(!correct_asset(&url, "1.10.0", "-linux-x64.AppImage"));
     }
 }

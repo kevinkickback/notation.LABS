@@ -20,7 +20,6 @@ try {
   const digests = await assembleRelease({
     version,
     transition: mode === '--transition',
-    publicKey: key,
     native,
     output,
     notes: releaseNotes ? await readFile(releaseNotes, 'utf8') : undefined,
