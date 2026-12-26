@@ -1,5 +1,6 @@
 import type { UserSettings } from '@/lib/types';
 import type { BackupRecordKind } from './archiveContract';
+import type { WindowsHandoff } from './windowsHandoffContract';
 
 export const BACKUP_FORMATS = {
   json: { mimeType: 'application/json', extension: '.json' },
@@ -11,6 +12,7 @@ export interface BackupSnapshot {
   counts: Record<BackupRecordKind, number>;
   settings?: UserSettings;
   estimatedBytes: number;
+  windowsHandoff?: WindowsHandoff;
 }
 
 export interface BackupSink {
@@ -34,6 +36,11 @@ export const BACKUP_CHANNELS = {
   finish: 'backup:finish',
   abort: 'backup:abort',
   capacity: 'backup:capacity',
+} as const;
+export const WINDOWS_HANDOFF_CHANNELS = {
+  begin: 'windows-handoff:begin',
+  staged: 'windows-handoff:staged',
+  failed: 'windows-handoff:failed',
 } as const;
 export interface BackupBridge {
   beginBackup: (filename: string, mimeType: string) => Promise<string | null>;

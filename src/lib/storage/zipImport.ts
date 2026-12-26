@@ -3,6 +3,7 @@ import {
   BlobWriter,
   configure,
   type FileEntry,
+  type Reader,
   ZipReader,
 } from '@zip.js/zip.js/lib/zip-core-native.js';
 import type { VideoReference } from '@/lib/backup/archiveContract';
@@ -27,9 +28,16 @@ import { BACKUP_CHUNK_BYTES } from '@/lib/backup/exportContract';
 import { normalizeBackupImport } from '@/lib/backup/importPipeline';
 import { ndjsonWriter } from '@/lib/backup/recordStreams';
 import { parseComboRecords } from '@/lib/comboParsing';
-import { MAX_EMBEDDED_IMAGE_BYTES } from '@/lib/media/images';
-import { normalizeGameNotationProfile } from '@/lib/notationProfiles';
-import { importDataSchema } from '@/lib/schemas';
+import { DEFAULT_SETTINGS } from '@/lib/defaults';
+import {
+  inspectImageDataUrl,
+  MAX_EMBEDDED_IMAGE_BYTES,
+} from '@/lib/media/images';
+import {
+  normalizeGameNotationProfile,
+  resolveNotationProfile,
+} from '@/lib/notationProfiles';
+import { importDataSchema, legacyGameSchema } from '@/lib/schemas';
 import {
   applyBackupImportPlan,
   base64ToArrayBuffer,
@@ -57,6 +65,33 @@ export interface ZipImportProgress {
   total: number | null;
   bytesProcessed?: number;
   warning?: string;
+}
+
+function correctElectronImageLabel(
+  raw: unknown,
+  field: 'logoImage' | 'portraitImage',
+) {
+  if (typeof raw !== 'object' || raw === null || !(field in raw)) return raw;
+  const image = inspectImageDataUrl(
+    (raw as Record<string, unknown>)[field],
+    MAX_EMBEDDED_IMAGE_BYTES,
+  );
+  return image && image.mimeType !== image.declaredMimeType
+    ? { ...raw, [field]: `data:${image.mimeType};base64,${image.encoded}` }
+    : raw;
+}
+
+const electronNotationSchema = legacyGameSchema.pick({
+  notationProfile: true,
+  inputType: true,
+});
+
+function normalizeElectronGame(raw: unknown) {
+  if (typeof raw !== 'object' || raw === null) return raw;
+  const notationProfile = resolveNotationProfile(
+    electronNotationSchema.parse(raw),
+  );
+  return correctElectronImageLabel({ ...raw, notationProfile }, 'logoImage');
 }
 
 class BoundedBlobReader extends BlobReader {
@@ -160,11 +195,12 @@ async function boundedEntry(
 }
 
 export function importZipBackup(
-  file: Blob,
+  file: Blob | Reader<number>,
   includeVideos = false,
   includeSettings = false,
   onProgress?: (progress: ZipImportProgress) => void,
   signal?: AbortSignal,
+  windowsHandoff: boolean | string = false,
 ): Promise<void> {
   return withBackupSessionLock(
     () =>
@@ -174,17 +210,19 @@ export function importZipBackup(
         includeSettings,
         onProgress,
         signal,
+        windowsHandoff,
       ),
     signal,
   );
 }
 
 async function importZipBackupUnlocked(
-  file: Blob,
+  file: Blob | Reader<number>,
   includeVideos: boolean,
   includeSettings: boolean,
   onProgress?: (progress: ZipImportProgress) => void,
   signal?: AbortSignal,
+  windowsHandoff: boolean | string = false,
 ): Promise<void> {
   // Let directory and decoder objects become collectible before the atomic transaction.
   const prepared = await stageZipBackup(
@@ -193,6 +231,7 @@ async function importZipBackupUnlocked(
     includeSettings,
     onProgress,
     signal,
+    windowsHandoff,
   );
   if (!prepared) return; // Legacy formats publish through their compatibility adapter.
   try {
@@ -205,11 +244,12 @@ async function importZipBackupUnlocked(
 }
 
 async function stageZipBackup(
-  file: Blob,
+  file: Blob | Reader<number>,
   includeVideos: boolean,
   includeSettings: boolean,
   onProgress: ((progress: ZipImportProgress) => void) | undefined,
   signal: AbortSignal | undefined,
+  windowsHandoff: boolean | string,
 ): Promise<{ sessionId: string; progress: ZipImportProgress } | undefined> {
   signal?.throwIfAborted();
   assertSafeSize(file.size);
@@ -226,11 +266,15 @@ async function stageZipBackup(
   };
   report();
   configure({ chunkSize: BACKUP_CHUNK_BYTES });
-  const reader = new ZipReader(new BoundedBlobReader(file), {
-    strictness: 'strict',
-    filenameValidation: 'strict',
-    useWebWorkers: false,
-  });
+  const blob = file instanceof Blob ? file : undefined;
+  const reader = new ZipReader(
+    file instanceof Blob ? new BoundedBlobReader(file) : file,
+    {
+      strictness: 'strict',
+      filenameValidation: 'strict',
+      useWebWorkers: false,
+    },
+  );
   try {
     const entries = new Map<string, FileEntry>();
     const budget = new BackupDirectoryBudget();
@@ -272,6 +316,8 @@ async function stageZipBackup(
         ? json.version
         : undefined;
     if (version !== 4) {
+      if (windowsHandoff)
+        throw new Error('Invalid desktop transfer archive version');
       const parsed = importDataSchema.parse(json);
       if (parsed.version !== 3) {
         await importJsonBackupUnlocked(
@@ -305,7 +351,7 @@ async function stageZipBackup(
           }
           if (!includeVideos) continue;
           const data = entry
-            ? await entryBlob(entry, video.mimeType, signal, countBytes, file)
+            ? await entryBlob(entry, video.mimeType, signal, countBytes, blob)
             : new Blob([base64ToArrayBuffer(video.dataBase64 ?? '')], {
                 type: video.mimeType,
               });
@@ -343,7 +389,27 @@ async function stageZipBackup(
       }
       return;
     }
-    const manifest = archiveManifestSchema.parse(json);
+    // The offline reader captures saved records before Electron's normal
+    // startup migrations have added settings introduced by later versions.
+    const { notebookOpenPages: _notebookOpenPages, ...handoffDefaults } =
+      DEFAULT_SETTINGS;
+    const manifest = archiveManifestSchema.parse(
+      windowsHandoff &&
+        typeof json === 'object' &&
+        json !== null &&
+        'settings' in json &&
+        typeof json.settings === 'object' &&
+        json.settings !== null
+        ? { ...json, settings: { ...handoffDefaults, ...json.settings } }
+        : json,
+    );
+    if (windowsHandoff && !manifest.windowsHandoff)
+      throw new Error('The desktop transfer manifest is missing');
+    if (
+      typeof windowsHandoff === 'string' &&
+      manifest.windowsHandoff?.id !== windowsHandoff
+    )
+      throw new Error('The desktop transfer belongs to a different update');
     let stagingBytes = 0;
     for (const [path, entry] of entries) {
       if (path.startsWith('videos/')) {
@@ -368,12 +434,15 @@ async function stageZipBackup(
       await db.backupSessions.update(session.id, {
         settings: includeSettings ? manifest.settings : undefined,
         includeVideos,
+        windowsHandoff: windowsHandoff ? manifest.windowsHandoff : undefined,
       });
       const games = createBackupRecordStager(session.id, 'games');
       await extractEntry(
         requiredEntry(BACKUP_RECORD_FILES.games),
         ndjsonWriter(async (raw) => {
-          const { image, ...game } = archiveGameSchema.parse(raw);
+          const { image, ...game } = archiveGameSchema.parse(
+            windowsHandoff ? normalizeElectronGame(raw) : raw,
+          );
           if (image) claimAsset(image.path);
           await games.add(normalizeGameNotationProfile(game), image);
           counts.games++;
@@ -386,7 +455,11 @@ async function stageZipBackup(
       await extractEntry(
         requiredEntry(BACKUP_RECORD_FILES.characters),
         ndjsonWriter(async (raw) => {
-          const { image, ...character } = archiveCharacterSchema.parse(raw);
+          const { image, ...character } = archiveCharacterSchema.parse(
+            windowsHandoff
+              ? correctElectronImageLabel(raw, 'portraitImage')
+              : raw,
+          );
           if (!(await readStagedRecord(session.id, 'games', character.gameId)))
             throw new Error(
               'Import has referential integrity issues: orphaned character',
@@ -463,7 +536,7 @@ async function stageZipBackup(
               row.value.mimeType,
               signal,
               countBytes,
-              file,
+              blob,
             );
             // Release decoded entry headers before metadata validation/publication.
             entries.delete(row.asset.path);

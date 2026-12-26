@@ -1,0 +1,18 @@
+{
+  "identifier": "com.notationlabs.app",
+  "productName": "Notation Labs",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "notation.LABS",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
+        "useHttpsScheme": true
+      }
+    ]
+  }
+}

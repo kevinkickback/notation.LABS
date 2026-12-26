@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { BACKUP_CHANNELS } from '../src/lib/backup/exportContract';
+import {
+  BACKUP_CHANNELS,
+  WINDOWS_HANDOFF_CHANNELS,
+} from '../src/lib/backup/exportContract';
 import {
   type CurrentChangelog,
   UPDATE_EVENT_CHANNELS,
@@ -9,6 +12,17 @@ import {
 
 contextBridge.exposeInMainWorld('electronAPI', {
   platform: process.platform,
+  ...((process.platform === 'win32' ||
+    process.platform === 'linux' ||
+    process.platform === 'darwin') && {
+    prepareHandoffOnly: process.argv.includes('--prepare-tauri-handoff'),
+    beginWindowsHandoff: () =>
+      ipcRenderer.invoke(WINDOWS_HANDOFF_CHANNELS.begin),
+    finishWindowsHandoff: (id: string) =>
+      ipcRenderer.invoke(WINDOWS_HANDOFF_CHANNELS.staged, id),
+    failWindowsHandoff: () =>
+      ipcRenderer.invoke(WINDOWS_HANDOFF_CHANNELS.failed),
+  }),
   beginBackup: (filename: string, mimeType: string) =>
     ipcRenderer.invoke(BACKUP_CHANNELS.begin, filename, mimeType),
   writeBackupChunk: (id: string, chunk: Uint8Array) =>
@@ -26,7 +40,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkForUpdate: () => ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.check),
   downloadUpdate: () => ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.download),
   cancelUpdate: () => ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.cancel),
-  installUpdate: () => ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.install),
+  installUpdate: (handoffSession?: string) =>
+    handoffSession === undefined
+      ? ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.install)
+      : ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.install, handoffSession),
   getUpdateStatus: () => ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.status),
   setAutoCheck: (enabled: boolean) =>
     ipcRenderer.invoke(UPDATE_INVOKE_CHANNELS.setAutoCheck, enabled),

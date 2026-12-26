@@ -1,4 +1,5 @@
 import { PlayIcon, VideoCameraIcon, XIcon } from '@phosphor-icons/react';
+import { isTauri } from '@tauri-apps/api/core';
 import {
   useCallback,
   useEffect,
@@ -115,7 +116,7 @@ export function ComboFormDialog({
   );
   const videoFileInputRef = useRef<HTMLInputElement>(null);
   const outdatedToggleId = useId();
-  const isDesktop = !!window.electronAPI;
+  const isDesktop = !!window.electronAPI || isTauri();
   const { run: loadVideo, cancel: cancelVideo } = useMediaRequest(
     open,
     `${character.id}:${editingCombo?.id ?? 'new'}`,

@@ -24,6 +24,7 @@ import { getAccentAppearance } from '@/lib/accentAppearance';
 import { FONT_OPTIONS } from '@/lib/defaults';
 import { notify } from '@/lib/notifications';
 import type { FontFamily } from '@/lib/types';
+import { desktopUpdater } from '@/lib/updater/desktopUpdater';
 import { getBundledReleaseHistory } from '@/lib/updater/releaseHistory';
 
 const releaseHistory = getBundledReleaseHistory(__APP_VERSION__);
@@ -223,7 +224,7 @@ export function GeneralSettings() {
       <Card>
         <h4 className="font-semibold">Updates</h4>
         <CardContent className="space-y-4">
-          {window.electronAPI && (
+          {desktopUpdater() && (
             <>
               <div className="flex items-center justify-between">
                 <div>

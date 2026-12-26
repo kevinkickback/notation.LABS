@@ -1,0 +1,16 @@
+{
+  "identifier": "windows-handoff",
+  "windows": ["main"],
+  "permissions": [
+    "allow-open-windows-handoff",
+    "allow-read-windows-handoff",
+    "allow-close-windows-handoff",
+    "allow-desktop-transition-verification",
+    "allow-finish-desktop-transition-verification",
+    "allow-cleanup-migrated-electron",
+    "allow-check-native-update",
+    "allow-download-native-update",
+    "allow-cancel-native-update",
+    "allow-install-native-update"
+  ]
+}

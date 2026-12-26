@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+
+[ "${1-}" = configure ] || exit 0
+[ "${DPKG_ROOT:-/}" = / ] || exit 0
+
+directory='/opt/Notation Labs'
+legacy="$directory/notation-labs"
+retained="$directory/notation-labs-electron"
+native=/usr/bin/notation-labs-tauri
+[ "$(dpkg-divert --listpackage "$legacy")" = notation-labs-tauri ] || exit 0
+if [ -L "$legacy" ]; then
+    [ "$(readlink -- "$legacy")" = "$native" ]
+    if [ ! -e "$retained" ] &&
+        [ "$(dpkg-query -W -f='${db:Status-Status}' notation-labs 2>/dev/null || true)" != installed ]; then
+        dpkg-divert --package notation-labs-tauri --remove --no-rename --divert "$retained" "$legacy"
+        rm -- "$legacy"
+    fi
+    exit
+fi
+[ -x "$native" ]
+[ -f "$retained" ]
+[ ! -L "$retained" ]
+[ "$legacy" -ef "$retained" ]
+
+# Electron requests a restart from this absolute path after dpkg returns.
+temporary=$(mktemp -d -- "$directory/.notation-labs-relaunch.XXXXXXXX")
+trap 'rm -f -- "$temporary/launcher"; rmdir -- "$temporary"' EXIT
+ln -s -- "$native" "$temporary/launcher"
+mv -Tf -- "$temporary/launcher" "$legacy"

@@ -19,6 +19,7 @@ export function writeBackup(
   filter?: BackupFilter,
   onProgress?: (progress: BackupExportProgress) => void,
   signal?: AbortSignal,
+  windowsHandoffId?: string,
 ): Promise<BackupExportProgress> {
   return withBackupSessionLock(async () => {
     signal?.throwIfAborted();
@@ -42,6 +43,7 @@ export function writeBackup(
           bytesWritten: 0,
           warning,
         }),
+      windowsHandoffId,
     );
     try {
       const report = (progress: BackupExportProgress) =>

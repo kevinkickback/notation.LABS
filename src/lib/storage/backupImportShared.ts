@@ -20,6 +20,22 @@ import {
 } from './settingsRepository';
 import { stageVideoPayload } from './videoRepository';
 
+export class ExistingDesktopLibraryError extends Error {}
+
+export async function hasExistingDesktopLibrary(): Promise<boolean> {
+  const tables = [
+    db.games,
+    db.characters,
+    db.combos,
+    db.settings,
+    db.demoVideos,
+    db.notifications,
+    db.notificationCursors,
+  ];
+  const counts = await Promise.all(tables.map((table) => table.count()));
+  return counts.some((count) => count > 0);
+}
+
 /** All external I/O and decoding have completed. Only small record writes publish here. */
 export async function publishBackupSession(sessionId: string): Promise<void> {
   await db.transaction(
@@ -33,11 +49,21 @@ export async function publishBackupSession(sessionId: string): Promise<void> {
       db.mediaPayloads,
       db.backupRecords,
       db.backupSessions,
+      db.desktopHandoffs,
+      db.notifications,
+      db.notificationCursors,
     ],
     async () => {
       const session = await db.backupSessions.get(sessionId);
       if (!session || session.kind !== 'import' || session.state !== 'staging')
         throw new Error('Backup import session is unavailable');
+      if (session.windowsHandoff) {
+        if (await db.desktopHandoffs.get('electron')) return;
+        if (await hasExistingDesktopLibrary())
+          throw new ExistingDesktopLibraryError(
+            'A library already exists in Tauri',
+          );
+      }
       const saved = await db.settings.get(1);
       for await (const batch of stagedRecordBatches(sessionId, 'games')) {
         for (const game of batch) {
@@ -125,6 +151,12 @@ export async function publishBackupSession(sessionId: string): Promise<void> {
           ...settings,
           parsedNotationVersion: COMBO_NOTATION_PARSER_VERSION,
         });
+      if (session.windowsHandoff) {
+        const { id, notifications, updaterCursor } = session.windowsHandoff;
+        await db.notifications.bulkAdd(notifications);
+        if (updaterCursor) await db.notificationCursors.add(updaterCursor);
+        await db.desktopHandoffs.add({ id: 'electron', snapshotId: id });
+      }
       await db.backupSessions.update(sessionId, { state: 'committed' });
     },
   );

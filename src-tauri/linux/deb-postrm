@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+
+case "${1-}" in remove|purge|abort-install) ;; *) exit 0 ;; esac
+[ "${DPKG_ROOT:-/}" = / ] || exit 0
+
+package=notation-labs-tauri
+legacy='/opt/Notation Labs/notation-labs'
+retained='/opt/Notation Labs/notation-labs-electron'
+[ "$(dpkg-divert --listpackage "$legacy")" = "$package" ] || exit 0
+if [ -L "$legacy" ] && [ "$(readlink -- "$legacy")" = /usr/bin/notation-labs-tauri ]; then
+    rm -- "$legacy"
+fi
+if [ -f "$legacy" ] && [ ! -L "$legacy" ] && [ "$legacy" -ef "$retained" ]; then
+    dpkg-divert --package "$package" --remove --no-rename --divert "$retained" "$legacy"
+    rm -- "$retained"
+else
+    dpkg-divert --package "$package" --remove --rename --divert "$retained" "$legacy"
+fi

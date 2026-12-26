@@ -1,6 +1,30 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+test('allows a local demo video in the Tauri combo editor', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'isTauri', { value: true }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'No Games Yet' })).toBeVisible();
+  await page.evaluate(async () => {
+    const path = '/src/lib/storage/indexedDbStorage.ts';
+    const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
+    const gameId = await indexedDbStorage.games.add({ name: 'Native game', buttonLayout: ['A'] });
+    await indexedDbStorage.characters.add({ gameId, name: 'Native character' });
+  });
+  await page.getByRole('heading', { name: 'Native game', exact: true }).click();
+  await page.getByRole('heading', { name: 'Native character', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Combo', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Add Combo for Native character' });
+  const choosing = page.waitForEvent('filechooser');
+  await editor.getByRole('button', { name: 'Upload File' }).click();
+  await (await choosing).setFiles({
+    name: 'demo.mp4',
+    mimeType: 'video/mp4',
+    buffer: Buffer.from([0, 0, 0, 0]),
+  });
+  await expect(editor.getByText('demo.mp4', { exact: true })).toBeVisible();
+});
+
 test('accepts large desktop artwork and keeps the smaller web upload limit', async ({ page }) => {
   const image = Buffer.concat([await readFile('src/assets/images/defaultGame.jpg'), Buffer.alloc(3 * 1024 * 1024)]);
   await page.goto('/');

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Notation Labs Tauri Preview",
+  "version": "../package.json",
+  "identifier": "com.notationlabs.tauri-preview",
+  "build": {
+    "beforeDevCommand": "npx cross-env ELECTRON=false vite --config config/vite.config.ts --host 127.0.0.1 --port 1420 --strictPort",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build:web -- --outDir .tmp/tauri-renderer",
+    "frontendDist": "../.tmp/tauri-renderer"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "notation.LABS (Tauri Preview)",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
+        "useHttpsScheme": true
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src": "'self' https://fonts.gstatic.com",
+        "img-src": "'self' data: blob: https://images.igdb.com https://i.ytimg.com https://tse1.mm.bing.net https://tse2.mm.bing.net https://tse3.mm.bing.net https://tse4.mm.bing.net https://www.google.com https://t0.gstatic.com https://t1.gstatic.com https://t2.gstatic.com https://t3.gstatic.com",
+        "media-src": "'self' blob:",
+        "frame-src": "https://www.youtube-nocookie.com",
+        "connect-src": "'self' ipc: http://ipc.localhost https://ipc.localhost https://noembed.com https://images.igdb.com https://ddg.capitol-k.workers.dev https://igdb.capitol-k.workers.dev",
+        "worker-src": "'self' blob:",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'",
+        "frame-ancestors": "'none'"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "endpoints": [
+        "https://github.com/kevinkickback/notation.LABS/releases/latest/download/tauri-updates.json"
+      ],
+      "windows": { "installMode": "quiet" }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["../build/icon.ico", "../build/icon.png"]
+  }
+}

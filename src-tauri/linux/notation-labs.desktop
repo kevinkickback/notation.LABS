@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Notation Labs
+Comment={{comment}}
+Exec={{exec}}{{exec_arg}}
+Icon={{icon}}
+Categories={{categories}}
+Terminal=false

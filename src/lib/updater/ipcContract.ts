@@ -98,7 +98,7 @@ export interface UpdaterBridge {
   checkForUpdate: () => Promise<UpdateIPCResponse<UpdateStatus>>;
   downloadUpdate: () => Promise<UpdateIPCResponse<null>>;
   cancelUpdate: () => Promise<UpdateIPCResponse<null>>;
-  installUpdate: () => Promise<void>;
+  installUpdate: (handoffSession?: string) => Promise<void>;
   getUpdateStatus: () => Promise<UpdateStatus>;
   setAutoCheck: (enabled: boolean) => Promise<void>;
   getAppVersion: () => Promise<string>;

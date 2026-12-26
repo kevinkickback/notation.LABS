@@ -45,14 +45,14 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      // Generated HTML reports must not reload an active development workspace.
-      // Packaged validation profiles also contain locked databases.
+      // Generated output can trigger reloads and contain locked files on Windows.
       watch: {
         ignored: [
           '**/.tmp/**',
           '**/release/**',
           '**/dist/**',
           '**/dist-electron/**',
+          '**/src-tauri/{target,gen}/**',
           '**/coverage/**',
           '**/test-results/**',
           '**/playwright-report/**',

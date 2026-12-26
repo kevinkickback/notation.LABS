@@ -1,0 +1,60 @@
+name: macOS transition rehearsal
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-transition.yml'
+      - 'electron/**'
+      - 'src-tauri/**'
+      - 'src/lib/backup/**'
+      - 'src/lib/storage/**'
+      - 'src/main.tsx'
+      - 'src/assets/branding/app-icon.icns'
+      - 'scripts/*macos*'
+      - 'tests/lib/backup/windowsHandoff.test.ts'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+jobs:
+  receiver:
+    name: Packaged receiver (${{ matrix.architecture }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: Apple Silicon
+            machine: arm64
+          - runner: macos-15-intel
+            architecture: Intel
+            machine: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal
+      - run: npm ci
+      - name: Build the packaged test receiver
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+          REHEARSAL_MACHINE: ${{ matrix.machine }}
+          NOTATION_PROFILE_READER: /usr/bin/false
+        run: |
+          test "$(uname -m)" = "$REHEARSAL_MACHINE"
+          # Verification must use the staged archive even with an embedded reader.
+          npm run build:tauri -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
+      - name: Verify snapshot rejection, recovery, and restart
+        run: |
+          app='src-tauri/target/release/bundle/macos/Notation Labs (Tauri).app'
+          codesign --verify --deep --strict "$app"
+          node scripts/rehearse-macos-transition.mjs "$app"
