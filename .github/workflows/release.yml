@@ -199,7 +199,9 @@ jobs:
   native-build:
     name: Build signed native packages (${{ matrix.os }})
     needs: [validate-source, release-state]
-    environment: tauri-release-signing
+    environment:
+      name: tauri-release-signing
+      deployment: false
     strategy:
       fail-fast: false
       matrix:
