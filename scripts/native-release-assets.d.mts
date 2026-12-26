@@ -1,6 +1,7 @@
 export const nativeFeed: string;
 export const releaseSuffixes: {
   windows: string;
+  windowsPortable: string;
   appImage: string;
   deb: string;
   macInstaller: string;
