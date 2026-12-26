@@ -18,6 +18,7 @@ import {
   releaseKey,
   releaseSuffixes,
 } from './native-release-assets.mjs';
+import { packageWindowsPortable } from './package-windows-portable.mjs';
 import { downloadWebviewBootstrapper } from './windows-webview-bootstrapper.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -98,16 +99,21 @@ async function buildRelease() {
       [cachedNsis, systemNsis].find(existsSync) ||
       'makensis';
     const file = join(out, `${prefix}${releaseSuffixes.windows}`);
+    const executable = join(target, 'release/notation-labs-tauri.exe');
     const bootstrapper = await downloadWebviewBootstrapper(readerWorkspace);
     run(compiler, [
       `/DOUTPUT_FILE=${file}`,
-      `/DNATIVE_FILE=${join(target, 'release/notation-labs-tauri.exe')}`,
+      `/DNATIVE_FILE=${executable}`,
       `/DELECTRON_GUID=${appGuid}`,
       `/DWEBVIEW2_BOOTSTRAPPER=${bootstrapper}`,
       `/DAPP_VERSION=${version}`,
       join(root, 'src-tauri/windows/successor.nsi'),
     ]);
     signed.push(file);
+    packageWindowsPortable(
+      executable,
+      join(out, `${prefix}${releaseSuffixes.windowsPortable}`),
+    );
   } else if (process.platform === 'linux' && process.arch === 'x64') {
     tauri('build');
     const bundles = join(target, 'release/bundle');
