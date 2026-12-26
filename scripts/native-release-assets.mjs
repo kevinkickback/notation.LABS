@@ -4,15 +4,21 @@ import { copyFile, lstat, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const nativeFeed = 'tauri-updates.json';
-export const publicKeyFile = 'tauri-updater-public-key.txt';
+export const releaseSuffixes = {
+  windows: '-win-x64-setup.exe',
+  appImage: '-linux-x64.AppImage',
+  deb: '-linux-x64.deb',
+  macInstaller: '-mac-universal.dmg',
+  macUpdate: '-mac-universal.app.tar.gz',
+};
 const releaseDownloads =
   'https://github.com/kevinkickback/notation.LABS/releases/download';
 const platforms = {
-  'windows-x86_64-nsis': '-Win-Tauri.exe',
-  'linux-x86_64-appimage': '-Linux-Tauri.AppImage',
-  'linux-x86_64-deb': '-Linux-Tauri.deb',
-  'darwin-aarch64-app': '-Mac-Tauri.app.tar.gz',
-  'darwin-x86_64-app': '-Mac-Tauri.app.tar.gz',
+  'windows-x86_64-nsis': releaseSuffixes.windows,
+  'linux-x86_64-appimage': releaseSuffixes.appImage,
+  'linux-x86_64-deb': releaseSuffixes.deb,
+  'darwin-aarch64-app': releaseSuffixes.macUpdate,
+  'darwin-x86_64-app': releaseSuffixes.macUpdate,
 };
 
 export function isStableVersion(version) {
@@ -36,7 +42,7 @@ export async function writeTransitionUpdateMetadata(directory, version) {
   if (!process.env.NOTATION_UPDATER_PUBLIC_KEY) return;
   if (!isStableVersion(version))
     throw new Error('A stable transition version is required.');
-  await writeFile(join(directory, publicKeyFile), `${releaseKey()}\n`);
+  releaseKey();
   // The first Tauri build has no successor yet. A current-version feed keeps its
   // normal update check quiet until the first native successor is published.
   await writeFile(
@@ -84,7 +90,6 @@ async function writeElectronFeed(output, name, version, urls) {
 export async function assembleRelease({
   version,
   transition = false,
-  publicKey,
   native,
   output,
   verifySignature,
@@ -120,22 +125,21 @@ export async function assembleRelease({
       signature: signatures.get(name),
     };
   }
-  add(native, `Notation-Labs-${version}-Mac-Tauri.dmg`);
+  add(native, `Notation-Labs-${version}${releaseSuffixes.macInstaller}`);
   for (const path of assets.values()) await fileInfo(path);
   for (const [name, source] of assets)
     await copyFile(source, join(output, name));
-  await writeFile(join(output, publicKeyFile), `${publicKey}\n`);
   await writeFile(
     join(output, nativeFeed),
     `${JSON.stringify(manifest, null, 2)}\n`,
   );
-  const names = [...assets.keys(), publicKeyFile, nativeFeed];
+  const names = [...assets.keys(), nativeFeed];
   if (transition) {
     const prefix = `Notation-Labs-${version}`;
     const feeds = {
-      'latest.yml': [`${prefix}-Win-Tauri.exe`],
+      'latest.yml': [`${prefix}${releaseSuffixes.windows}`],
       // Electron replaces its running AppImage before Tauri can verify the transfer.
-      'latest-linux.yml': [`${prefix}-Linux-Tauri.deb`],
+      'latest-linux.yml': [`${prefix}${releaseSuffixes.deb}`],
     };
     for (const [name, urls] of Object.entries(feeds)) {
       await writeElectronFeed(output, name, version, urls);

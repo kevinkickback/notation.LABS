@@ -24,6 +24,7 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
       transition: ${{ steps.release.outputs.transition }}
+      updater_public_key: ${{ steps.release.outputs.updater_public_key }}
     steps:
       - name: Require the current main revision
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -57,21 +58,12 @@ jobs:
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
             | LC_ALL=C sort -u \
             > release-metadata/published-tags.txt
-          if [[ -s release-metadata/published-tags.txt ]]; then
-            latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")"
-            if jq -e 'any(.assets[]; .name == "tauri-updates.json")' <<<"$latest" > /dev/null; then
-              tag="$(jq -er '.tag_name' <<<"$latest")"
-              gh release download "$tag" --pattern tauri-updater-public-key.txt \
-                --output release-metadata/published-native-key.txt
-            fi
-          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
       - name: Validate release version and changelog
         id: release
         env:
-          TRANSITION_TAG: ${{ vars.NOTATION_TRANSITION_TAG }}
           NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
         shell: bash
         run: |
@@ -80,23 +72,22 @@ jobs:
             --published-tags-file release-metadata/published-tags.txt \
             --notes-file release-metadata/release-notes.md
           tag="v$version"
+          transition_tag=v1.10.0
+          key_digest="$(printf '%s' "$NOTATION_UPDATER_PUBLIC_KEY" | sha256sum)"
+          if [[ "${key_digest%% *}" != "$(cat .github/release-updater-key.sha256)" ]]; then
+            echo "::error::The updater public key does not match the fingerprint pinned on main."
+            exit 1
+          fi
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ -f release-metadata/published-native-key.txt ]]; then
-            if [[ "$TRANSITION_TAG" == "$tag" ]]; then
-              echo "::error::A Tauri release is already live. Electron feeds can only ship in the first one."
-              exit 1
-            fi
-            if [[ "$(cat release-metadata/published-native-key.txt)" != "$NOTATION_UPDATER_PUBLIC_KEY" ]]; then
-              echo "::error::The updater key differs from the key used by the latest published Tauri release."
-              exit 1
-            fi
+          echo "updater_public_key=$NOTATION_UPDATER_PUBLIC_KEY" >> "$GITHUB_OUTPUT"
+          if grep -Fxq "$transition_tag" release-metadata/published-tags.txt; then
             echo "transition=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$TRANSITION_TAG" == "$tag" ]]; then
+          elif [[ "$transition_tag" == "$tag" ]]; then
             echo "transition=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::Set NOTATION_TRANSITION_TAG to $tag for the first Tauri release."
+            echo "::error::Publish the $transition_tag transition before releasing a successor."
             exit 1
           fi
       - name: Preserve validated release notes and tags
@@ -254,15 +245,13 @@ jobs:
       - name: Build and sign native packages
         run: npm run build:native-release
         env:
-          NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
+          NOTATION_UPDATER_PUBLIC_KEY: ${{ needs.validate-source.outputs.updater_public_key }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: native-build-${{ matrix.os }}
-          path: |
-            release/native/*
-            !release/native/tauri-updater-public-key.txt
+          path: release/native/*
           if-no-files-found: error
           retention-days: 1
 
@@ -298,7 +287,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ needs.validate-source.outputs.version }}
           RELEASE_TRANSITION: ${{ needs.validate-source.outputs.transition }}
-          NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
+          NOTATION_UPDATER_PUBLIC_KEY: ${{ needs.validate-source.outputs.updater_public_key }}
         run: |
           mkdir -p release-metadata
           args=()
@@ -356,7 +345,7 @@ jobs:
       - name: Attest newly built native packages
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-path: release-artifacts/Notation-Labs-${{ needs.validate-source.outputs.version }}-*-Tauri.*
+          subject-path: release-artifacts/Notation-Labs-${{ needs.validate-source.outputs.version }}-*
       - name: Create draft from completed artifacts
         shell: bash
         env:

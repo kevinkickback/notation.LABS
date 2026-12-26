@@ -8,14 +8,19 @@ import { assembleRelease } from '../../scripts/native-release-assets.mjs';
 
 const version = '1.10.0';
 const prefix = `Notation-Labs-${version}`;
-const publicKey = 'fixture updater public key';
+const packages = ['win-x64-setup.exe', 'linux-x64.AppImage', 'linux-x64.deb', 'mac-universal.app.tar.gz', 'mac-universal.dmg'];
+const nativeNames = [
+  ...packages.map((suffix) => `${prefix}-${suffix}`),
+  ...packages.filter((suffix) => !suffix.endsWith('.dmg')).map((suffix) => `${prefix}-${suffix}.sig`),
+  'tauri-updates.json',
+];
 const verifySignature = vi.fn();
 let root: string;
 let native: string;
 let output: string;
 
 function assemble(transition = false) {
-  return assembleRelease({ version, transition, publicKey, verifySignature, native, output });
+  return assembleRelease({ version, transition, verifySignature, native, output });
 }
 
 beforeEach(async () => {
@@ -23,7 +28,7 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'notation-native-release-'));
   [native, output] = ['native', 'output'].map((name) => join(root, name));
   await Promise.all([native, output].map((path) => mkdir(path)));
-  for (const suffix of ['Win-Tauri.exe', 'Linux-Tauri.AppImage', 'Linux-Tauri.deb', 'Mac-Tauri.app.tar.gz', 'Mac-Tauri.dmg']) {
+  for (const suffix of packages) {
     const name = `${prefix}-${suffix}`;
     await writeFile(join(native, name), name);
     if (!suffix.endsWith('.dmg')) await writeFile(join(native, `${name}.sig`), 'c2ln');
@@ -37,8 +42,8 @@ afterEach(async () => {
 it('offers Windows and DEB in the Electron feeds and leaves the first AppImage download manual', async () => {
   const inventory = await assemble(true);
   for (const [name, installers] of [
-    ['latest.yml', ['Win-Tauri.exe']],
-    ['latest-linux.yml', ['Linux-Tauri.deb']],
+    ['latest.yml', ['win-x64-setup.exe']],
+    ['latest-linux.yml', ['linux-x64.deb']],
   ] as const) {
     const feed = JSON.parse(await readFile(join(output, name), 'utf8'));
     const files = await Promise.all(installers.map(async (suffix) => {
@@ -53,9 +58,11 @@ it('offers Windows and DEB in the Electron feeds and leaves the first AppImage d
     .toEqual(['latest-linux.yml', 'latest.yml']);
   const { platforms } = JSON.parse(await readFile(join(output, 'tauri-updates.json'), 'utf8'));
   expect(platforms['darwin-x86_64-app']).toEqual(platforms['darwin-aarch64-app']);
-  expect(platforms['linux-x86_64-deb'].url).toContain(`/v${version}/${prefix}-Linux-Tauri.deb`);
-  expect(platforms['linux-x86_64-appimage'].url).toContain(`/v${version}/${prefix}-Linux-Tauri.AppImage`);
-  expect(inventory.some((line) => line.endsWith(`  ${prefix}-Linux-Tauri.AppImage`))).toBe(true);
+  expect(platforms['linux-x86_64-deb'].url).toContain(`/v${version}/${prefix}-linux-x64.deb`);
+  expect(platforms['linux-x86_64-appimage'].url).toContain(`/v${version}/${prefix}-linux-x64.AppImage`);
+  expect(platforms['windows-x86_64-nsis'].url).toContain(`/v${version}/${prefix}-win-x64-setup.exe`);
+  expect(platforms['darwin-aarch64-app'].url).toContain(`/v${version}/${prefix}-mac-universal.app.tar.gz`);
+  expect((await readdir(output)).sort()).toEqual([...nativeNames, 'latest.yml', 'latest-linux.yml'].sort());
   expect(verifySignature).toHaveBeenCalledTimes(4);
 });
 
@@ -64,9 +71,7 @@ it('does not publish Electron feeds or packages for later versions', async () =>
   await writeFile(join(native, 'Notation-Labs-1.9.0-Win.exe'), 'old installer');
   await assemble();
   const files = await readdir(output);
-  expect(files.filter((name) => name.endsWith('.yml'))).toEqual([]);
-  expect(files).not.toContain('Notation-Labs-1.9.0-Win.exe');
-  expect(files).toContain('tauri-updates.json');
+  expect(files.sort()).toEqual([...nativeNames].sort());
 });
 
 it('rejects a failed native signature check before publishing any manifest', async () => {

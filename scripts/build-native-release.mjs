@@ -6,7 +6,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { UUID } from 'builder-util-runtime';
@@ -16,8 +15,8 @@ import {
 } from '../migration/electron-profile/package-profile-reader.mjs';
 import {
   isStableVersion,
-  publicKeyFile,
   releaseKey,
+  releaseSuffixes,
 } from './native-release-assets.mjs';
 import { downloadWebviewBootstrapper } from './windows-webview-bootstrapper.mjs';
 
@@ -98,7 +97,7 @@ async function buildRelease() {
       process.env.MAKENSIS ||
       [cachedNsis, systemNsis].find(existsSync) ||
       'makensis';
-    const file = join(out, `${prefix}-Win-Tauri.exe`);
+    const file = join(out, `${prefix}${releaseSuffixes.windows}`);
     const bootstrapper = await downloadWebviewBootstrapper(readerWorkspace);
     run(compiler, [
       `/DOUTPUT_FILE=${file}`,
@@ -114,7 +113,7 @@ async function buildRelease() {
     const bundles = join(target, 'release/bundle');
     collect(
       join(bundles, 'deb', `notation-labs-tauri_${version}_amd64.deb`),
-      '-Linux-Tauri.deb',
+      releaseSuffixes.deb,
     );
     collect(
       join(
@@ -122,7 +121,7 @@ async function buildRelease() {
         'appimage',
         `notation-labs-tauri_${version}_amd64.AppImage`,
       ),
-      '-Linux-Tauri.AppImage',
+      releaseSuffixes.appImage,
     );
   } else if (process.platform === 'darwin') {
     // Keep the release ad-hoc even if the shell has Apple credentials.
@@ -160,10 +159,14 @@ async function buildRelease() {
     );
     if (disks.length !== 1)
       throw new Error('Expected one universal macOS disk image.');
-    collect(join(bundles, 'dmg', disks[0]), '-Mac-Tauri.dmg', false);
+    collect(
+      join(bundles, 'dmg', disks[0]),
+      releaseSuffixes.macInstaller,
+      false,
+    );
     collect(
       join(bundles, 'macos/Notation Labs (Tauri).app.tar.gz'),
-      '-Mac-Tauri.app.tar.gz',
+      releaseSuffixes.macUpdate,
     );
   } else {
     throw new Error('Build on Windows x64, Linux x64, or macOS.');
@@ -174,5 +177,4 @@ async function buildRelease() {
     // Let the supported signer read the key directly from its environment.
     tauri('signer', 'sign', '--app-version', version, file);
   }
-  writeFileSync(join(out, publicKeyFile), `${key}\n`);
 }

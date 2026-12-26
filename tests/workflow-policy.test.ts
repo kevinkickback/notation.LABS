@@ -132,7 +132,13 @@ describe('workflow policy', () => {
     expect(workflow).toContain('Expected exactly one draft for $RELEASE_TAG');
     expect(workflow).toContain("select(.size <= 0)");
     expect(workflow).toContain('Release notes do not match the validated changelog.');
-    expect(workflow).toContain('[[ "$TRANSITION_TAG" == "$tag" ]]');
+    expect(validateReleaseStep).toContain('transition_tag=v1.10.0');
+    expect(validateReleaseStep).toContain('grep -Fxq "$transition_tag" release-metadata/published-tags.txt');
+    expect(validateReleaseStep).toContain('[[ "$transition_tag" == "$tag" ]]');
+    expect(validateReleaseStep).toContain('cat .github/release-updater-key.sha256');
+    expect(nativeBuild).toContain('needs.validate-source.outputs.updater_public_key');
+    expect(nativeAssembly).toContain('needs.validate-source.outputs.updater_public_key');
+    expect(workflow).not.toContain('tauri-updater-public-key.txt');
     expect(workflow).not.toContain('npm run build:app');
   });
 
