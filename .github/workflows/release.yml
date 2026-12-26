@@ -72,7 +72,7 @@ jobs:
             --published-tags-file release-metadata/published-tags.txt \
             --notes-file release-metadata/release-notes.md
           tag="v$version"
-          transition_tag=v1.10.0
+          transition_tag=v1.10.1
           key_digest="$(printf '%s' "$NOTATION_UPDATER_PUBLIC_KEY" | sha256sum)"
           if [[ "${key_digest%% *}" != "$(cat .github/release-updater-key.sha256)" ]]; then
             echo "::error::The updater public key does not match the fingerprint pinned on main."

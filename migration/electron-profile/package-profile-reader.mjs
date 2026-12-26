@@ -30,11 +30,11 @@ const readerEnvironment = Object.fromEntries(
     ([name]) => !/^(TAURI_SIGNING_|APPLE_|GH_TOKEN$|GITHUB_TOKEN$)/i.test(name),
   ),
 );
-const run = (program, args) =>
+const run = (program, args, env = readerEnvironment) =>
   execFileSync(program, args, {
     stdio: 'inherit',
     cwd: root,
-    env: readerEnvironment,
+    env,
   });
 
 export async function packageProfileReader(workspace) {
@@ -82,6 +82,20 @@ export async function packageProfileReader(workspace) {
   const interpreter = join(
     environment,
     windows ? 'Scripts/python.exe' : 'bin/python',
+  );
+  run(
+    interpreter,
+    [
+      '-B',
+      '-m',
+      'unittest',
+      'discover',
+      '-s',
+      import.meta.dirname,
+      '-p',
+      'test_read_electron_profile.py',
+    ],
+    { ...readerEnvironment, PYTHONPATH: modules },
   );
   run(interpreter, [
     '-m',
