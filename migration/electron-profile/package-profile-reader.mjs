@@ -21,7 +21,7 @@ const sources = [
 
 const windows = process.platform === 'win32';
 const mac = process.platform === 'darwin';
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, '../..');
 const filename = windows
   ? 'notation-profile-reader.exe'
   : 'notation-profile-reader';
@@ -110,7 +110,7 @@ export async function packageProfileReader(workspace) {
     workspace,
     ...(mac ? ['--target-arch', 'universal2'] : []),
     ...licenses,
-    join(root, 'scripts/read-electron-profile.py'),
+    join(import.meta.dirname, 'read-electron-profile.py'),
   ]);
   return join(workspace, filename);
 }

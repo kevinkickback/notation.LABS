@@ -77,6 +77,7 @@ test('uses the accent for Tekken attacks and keeps the button layout editable', 
   await page.getByRole('heading', { name: 'Tekken fixture', exact: true }).click();
   await page.getByRole('heading', { name: 'Tekken fighter', exact: true }).click();
   const attack = page.getByRole('img', { name: 'Button 1, Left Punch', exact: true });
+  await expect(attack).toHaveAttribute('width', '36');
   await expect(attack.locator('image')).toHaveAttribute('href', /stop-color%3A%232b9944/);
   await expect(attack.locator('circle, rect, path')).toHaveCount(0);
   await page.getByRole('button', { name: 'More options', exact: true }).click();

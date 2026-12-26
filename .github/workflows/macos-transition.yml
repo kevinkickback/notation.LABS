@@ -52,7 +52,7 @@ jobs:
         run: |
           test "$(uname -m)" = "$REHEARSAL_MACHINE"
           # Verification must use the staged archive even with an embedded reader.
-          npm run build:tauri -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
+          npm run build -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
       - name: Verify snapshot rejection, recovery, and restart
         run: |
           app='src-tauri/target/release/bundle/macos/Notation Labs (Tauri).app'

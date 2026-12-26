@@ -625,13 +625,18 @@ describe('ComboDisplay', () => {
         expect(new Set(assets).size).toBe(4);
         for (const label of labels) {
             const button = screen.getByRole('img', { name: label });
-            expect(button.getAttribute('width')).toBe('30');
+            expect(button.getAttribute('width')).toBe('36');
+            expect(button.getAttribute('height')).toBe('36');
             expect(button.querySelector('circle, rect, path')).toBeNull();
             const svg = decodeURIComponent(button.querySelector('image')?.getAttribute('href') ?? '');
             expect(svg).toContain('stop-color:#35d07f');
             expect(svg).toContain('fill:#e8e8e8');
         }
         expect(screen.getByRole('img', { name: 'Button X' }).getAttribute('style')).toContain('#35d07f');
+        expect(screen.getByRole('img', { name: 'Button X' }).getAttribute('width')).toBe('30');
+
+        rerender(<ComboDisplay tokens={tokens} game={game} mode="visual-icons" iconSeparatorStyle={iconSeparatorStyle} scale={1.5} />);
+        expect(screen.getByRole('img', { name: labels[0] }).getAttribute('width')).toBe('54');
 
         rerender(<ComboDisplay tokens={tokens} game={game} mode="colored-text" />);
         for (const label of ['1', '2', '3', '4', 'X']) {

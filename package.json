@@ -1,7 +1,7 @@
 {
   "name": "notation-labs",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "A combo tracker for fighting game players.",
   "homepage": "https://github.com/kevinkickback/notation.LABS",
   "author": {
@@ -15,13 +15,13 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "dev": "tauri dev",
     "dev:web": "cross-env ELECTRON=false vite --config config/vite.config.ts --open",
     "dev:app": "cross-env ELECTRON=true vite --config config/vite.config.ts --no-open",
-    "dev:tauri": "tauri dev",
+    "build": "tauri build",
     "build:web": "tsc -b && cross-env ELECTRON=false vite build --config config/vite.config.ts",
     "build:app": "npm run build:desktop && electron-builder --publish never",
     "build:desktop": "npm run clean:app && tsc -b && cross-env ELECTRON=true vite build --config config/vite.config.ts && node scripts/stage-desktop-app.mjs",
-    "build:tauri": "tauri build",
     "build:linux-transition": "node scripts/build-linux-transition.mjs",
     "build:macos-bridge": "npm run build:desktop && electron-builder --mac dmg zip --universal --publish never && node scripts/build-macos-transition.mjs --verify-bridge",
     "build:macos-transition": "node scripts/build-macos-transition.mjs",
