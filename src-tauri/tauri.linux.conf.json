@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "notation-labs-tauri",
+  "mainBinaryName": "notation-labs-tauri",
+  "identifier": "com.notationlabs.app",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "notation.LABS - Fighting Game Combo Tracker",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "category": "Game",
+    "publisher": "KevinKickback <kevinkickback@users.noreply.github.com>",
+    "homepage": "https://github.com/kevinkickback/notation.LABS",
+    "license": "GPL-3.0-or-later",
+    "shortDescription": "Track and practice fighting game combos",
+    "longDescription": "Build a combo library by game and character, visualize inputs with notation icons, and keep demo videos and practice notes alongside each combo.",
+    "linux": {
+      "deb": {
+        "section": "games",
+        "preInstallScript": "linux/deb-preinst",
+        "postInstallScript": "linux/deb-postinst",
+        "postRemoveScript": "linux/deb-postrm",
+        "recommends": [
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-libav",
+          "packagekit"
+        ],
+        "desktopTemplate": "linux/notation-labs.desktop",
+        "files": {
+          "/usr/share/metainfo/com.notationlabs.app.metainfo.xml": "linux/com.notationlabs.app.metainfo.xml"
+        }
+      },
+      "appimage": {
+        "bundleMediaFramework": true,
+        "files": {
+          "/usr/share/metainfo/com.notationlabs.app.metainfo.xml": "linux/com.notationlabs.app.metainfo.xml"
+        }
+      }
+    }
+  }
+}

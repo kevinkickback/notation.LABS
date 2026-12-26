@@ -1,9 +1,13 @@
-import { mkdirSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { lstatSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
-import { BACKUP_CHANNELS } from '../src/lib/backup/exportContract';
+import {
+  BACKUP_CHANNELS,
+  WINDOWS_HANDOFF_CHANNELS,
+} from '../src/lib/backup/exportContract';
 import { UPDATE_INVOKE_CHANNELS } from '../src/lib/updater/ipcContract';
 import { BackupWriter } from './backupWriter';
 import { isPromptableExternalUrl, isSafeExternalUrl } from './security';
@@ -26,6 +30,14 @@ let mainWindow: BrowserWindow | null = null;
 let rendererGeneration = 0;
 const MAIN_WINDOW_LOAD_TIMEOUT_MS = 15_000;
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
+const supportsHandoff =
+  process.platform === 'win32' ||
+  process.platform === 'linux' ||
+  process.platform === 'darwin';
+const prepareHandoffOnly =
+  supportsHandoff && process.argv.includes('--prepare-tauri-handoff');
+let activeHandoffSession: string | undefined;
+let stagedHandoffSession: string | undefined;
 
 // Chromium cannot safely share a profile between development and installed apps.
 // Leave the installed profile in place; development has its own library and cache.
@@ -41,7 +53,10 @@ const hasInstanceLock = app.requestSingleInstanceLock();
 const backupWriter = new BackupWriter(
   join(app.getPath('userData'), 'backup-transfers'),
 );
-if (!hasInstanceLock) app.quit();
+if (!hasInstanceLock) {
+  if (prepareHandoffOnly) app.exit(1);
+  else app.quit();
+}
 
 app.on('second-instance', () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -97,6 +112,10 @@ async function createWindow(): Promise<boolean> {
       allowRunningInsecureContent: false,
       navigateOnDragDrop: false,
       spellcheck: false,
+      ...(prepareHandoffOnly && {
+        backgroundThrottling: false,
+        additionalArguments: ['--prepare-tauri-handoff'],
+      }),
     },
     show: false,
     autoHideMenuBar: true,
@@ -108,6 +127,8 @@ async function createWindow(): Promise<boolean> {
     (_event, _url, isInPlace, isMainFrame) => {
       if (isMainFrame && !isInPlace) {
         rendererGeneration++;
+        activeHandoffSession = undefined;
+        stagedHandoffSession = undefined;
         void backupWriter.abort().catch(console.error);
       }
     },
@@ -177,15 +198,13 @@ async function createWindow(): Promise<boolean> {
   });
 
   try {
-    await loadWindowContent(
-      window,
-      () =>
-        process.env.VITE_DEV_SERVER_URL
-          ? window.loadURL(process.env.VITE_DEV_SERVER_URL)
-          : window.loadFile(join(__dirname, '../dist/index.html')),
-      MAIN_WINDOW_LOAD_TIMEOUT_MS,
-    );
-    if (!window.isDestroyed()) {
+    const load = () =>
+      process.env.VITE_DEV_SERVER_URL
+        ? window.loadURL(process.env.VITE_DEV_SERVER_URL)
+        : window.loadFile(join(__dirname, '../dist/index.html'));
+    if (prepareHandoffOnly) await load();
+    else await loadWindowContent(window, load, MAIN_WINDOW_LOAD_TIMEOUT_MS);
+    if (!window.isDestroyed() && !prepareHandoffOnly) {
       window.show();
     }
     return true;
@@ -198,6 +217,10 @@ async function createWindow(): Promise<boolean> {
       mainWindow = null;
     }
 
+    if (prepareHandoffOnly) {
+      app.exit(1);
+      return false;
+    }
     try {
       await dialog.showMessageBox({
         type: 'error',
@@ -313,7 +336,69 @@ app.on('ready', async () => {
   await backupWriter.recover().catch(console.error);
   const mainWindowReady = createWindow();
 
-  initAutoUpdater();
+  if (!prepareHandoffOnly) initAutoUpdater();
+
+  if (supportsHandoff) {
+    ipcMain.handle(WINDOWS_HANDOFF_CHANNELS.begin, async (event) => {
+      assertTrustedIpcSender(event);
+      if (
+        !prepareHandoffOnly &&
+        getUpdateStatus().update?.status !== 'downloaded'
+      )
+        throw new Error(
+          'A downloaded update is required to prepare the transfer',
+        );
+      const roamingData =
+        process.platform === 'win32'
+          ? process.env.APPDATA
+          : process.platform === 'darwin'
+            ? join(homedir(), 'Library', 'Application Support')
+            : process.env.XDG_DATA_HOME && isAbsolute(process.env.XDG_DATA_HOME)
+              ? process.env.XDG_DATA_HOME
+              : join(homedir(), '.local', 'share');
+      if (!roamingData || !isAbsolute(roamingData))
+        throw new Error('Desktop app data is unavailable');
+      const directory = join(roamingData, 'notation-labs-tauri-handoff');
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      if (process.platform !== 'win32') {
+        const directoryStat = lstatSync(directory);
+        if (
+          !directoryStat.isDirectory() ||
+          directoryStat.uid !== process.getuid?.() ||
+          (directoryStat.mode & 0o077) !== 0
+        )
+          throw new Error('The Linux transfer directory is not private');
+      }
+      const generation = rendererGeneration;
+      const id = await backupWriter.begin(join(directory, 'library.zip'));
+      if (generation !== rendererGeneration) {
+        await backupWriter.abort(id);
+        throw new Error('The application page changed during transfer');
+      }
+      activeHandoffSession = id;
+      stagedHandoffSession = undefined;
+      return id;
+    });
+    ipcMain.handle(
+      WINDOWS_HANDOFF_CHANNELS.staged,
+      async (event, id: unknown) => {
+        assertTrustedIpcSender(event);
+        if (typeof id !== 'string' || id !== activeHandoffSession)
+          throw new Error('Invalid transfer session');
+        const generation = rendererGeneration;
+        await backupWriter.finish(id);
+        if (generation !== rendererGeneration)
+          throw new Error('The application page changed during transfer');
+        activeHandoffSession = undefined;
+        stagedHandoffSession = id;
+        if (prepareHandoffOnly) app.exit(0);
+      },
+    );
+    ipcMain.handle(WINDOWS_HANDOFF_CHANNELS.failed, (event) => {
+      assertTrustedIpcSender(event);
+      if (prepareHandoffOnly) app.exit(1);
+    });
+  }
 
   ipcMain.handle(UPDATE_INVOKE_CHANNELS.check, async (event) => {
     assertTrustedIpcSender(event);
@@ -345,10 +430,23 @@ app.on('ready', async () => {
     };
   });
 
-  ipcMain.handle(UPDATE_INVOKE_CHANNELS.install, (event) => {
-    assertTrustedIpcSender(event);
-    installUpdate();
-  });
+  ipcMain.handle(
+    UPDATE_INVOKE_CHANNELS.install,
+    (event, handoffSession?: unknown) => {
+      assertTrustedIpcSender(event);
+      if (
+        supportsHandoff &&
+        getUpdateStatus().update?.status === 'downloaded' &&
+        (!stagedHandoffSession || handoffSession !== stagedHandoffSession)
+      )
+        throw new Error(
+          `The ${process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux'} library transfer is not ready`,
+        );
+      const snapshotId = stagedHandoffSession;
+      stagedHandoffSession = undefined;
+      return installUpdate(snapshotId);
+    },
+  );
 
   ipcMain.handle(UPDATE_INVOKE_CHANNELS.status, (event) => {
     assertTrustedIpcSender(event);

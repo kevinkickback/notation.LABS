@@ -65,32 +65,43 @@ describe('workflow policy', () => {
 
     const releaseStateJob = workflow.slice(
       workflow.indexOf('\n  release-state:'),
-      workflow.indexOf('\n  build:'),
+      workflow.indexOf('\n  native-build:'),
     );
     expect(releaseStateJob).toContain('permissions:\n      contents: write');
     expect(releaseStateJob).not.toContain('actions/checkout');
     expect(releaseStateJob).not.toContain('scripts/check-release.mjs');
 
-    const buildJob = workflow.slice(
-      workflow.indexOf('\n  build:'),
+    const nativeBuild = workflow.slice(
+      workflow.indexOf('\n  native-build:'),
+      workflow.indexOf('\n  native-release-assets:'),
+    );
+    expect(nativeBuild).toContain('environment: tauri-release-signing');
+    expect(nativeBuild).toContain('npm run build:native-release');
+    expect(nativeBuild).not.toContain('GH_TOKEN');
+    expect(nativeBuild).not.toContain('contents: write');
+
+    const nativeAssembly = workflow.slice(
+      workflow.indexOf('\n  native-release-assets:'),
       workflow.indexOf('\n  publish-release:'),
     );
-    expect(buildJob).toContain('permissions:\n      contents: read');
-    expect(buildJob).toContain('npm run build:app');
-    expect(buildJob).not.toContain('GH_TOKEN');
-    expect(buildJob).not.toContain('contents: write');
+    expect(nativeAssembly).toContain('node scripts/assemble-native-release.mjs');
+    expect(nativeAssembly).toContain('args+=(--transition)');
+    expect(nativeAssembly).not.toContain('gh release download');
+    expect(nativeAssembly).not.toContain('TAURI_SIGNING_PRIVATE_KEY');
+    expect(nativeAssembly).not.toContain('contents: write');
 
     const publishJob = workflow.slice(
       workflow.indexOf('\n  publish-release:'),
       workflow.indexOf('\n  verify-release:'),
     );
-    const validateIndex = publishJob.indexOf('Validate completed artifact bundle');
-    const attestIndex = publishJob.indexOf('Attest build provenance');
+    const attestIndex = publishJob.indexOf('Attest newly built native packages');
     const mutateIndex = publishJob.indexOf('Create draft from completed artifacts');
-    expect(validateIndex).toBeGreaterThan(-1);
-    expect(validateIndex).toBeLessThan(attestIndex);
+    expect(attestIndex).toBeGreaterThan(-1);
     expect(attestIndex).toBeLessThan(mutateIndex);
-    expect(publishJob).toContain('Expected exactly 10 release artifacts');
+    const nativeValidateIndex = publishJob.indexOf('sha256sum --strict --check');
+    expect(nativeValidateIndex).toBeGreaterThan(-1);
+    expect(nativeValidateIndex).toBeLessThan(mutateIndex);
+    expect(publishJob).toContain('needs: [validate-source, release-state, native-release-assets]');
     expect(publishJob).toContain('assert_current_main');
     expect(publishJob).toContain('assert_no_releases');
     expect(publishJob).toContain('gh release create "$RELEASE_TAG" release-artifacts/*');
@@ -100,21 +111,10 @@ describe('workflow policy', () => {
     expect(publishJob).not.toContain('--method PATCH');
 
     expect(workflow).toContain('Expected exactly one draft for $RELEASE_TAG');
-    expect(workflow).toContain('Expected exactly 10 release assets');
     expect(workflow).toContain("select(.size <= 0)");
     expect(workflow).toContain('Release notes do not match the validated changelog.');
-    for (const name of [
-      'Notation-Labs-$RELEASE_VERSION-Win.exe',
-      'Notation-Labs-$RELEASE_VERSION-Win-Portable.exe',
-      'Notation-Labs-$RELEASE_VERSION-Mac.dmg',
-      'Notation-Labs-$RELEASE_VERSION-Linux.AppImage',
-      'Notation-Labs-$RELEASE_VERSION-Linux.deb',
-      'latest.yml',
-      'latest-mac.yml',
-      'latest-linux.yml',
-    ]) {
-      expect(workflow).toContain(name);
-    }
+    expect(workflow).toContain('[[ "$TRANSITION_TAG" == "$tag" ]]');
+    expect(workflow).not.toContain('npm run build:app');
   });
 
   test('rechecks normalized published stable tags before creating a tag or draft', async () => {
@@ -166,7 +166,7 @@ describe('workflow policy', () => {
       ].map((match) => match[1].trim()),
     );
 
-    expect(versionFiles).toEqual(['.nvmrc', '.nvmrc', '.nvmrc', '.nvmrc']);
+    expect(versionFiles).toEqual(Array(5).fill('.nvmrc'));
     const nodeVersion = (await readFile(resolve(process.cwd(), '.nvmrc'), 'utf8')).trim();
     const packageJson = JSON.parse(await readFile(resolve(process.cwd(), 'package.json'), 'utf8'));
     expect(nodeVersion.startsWith('24.')).toBe(true);

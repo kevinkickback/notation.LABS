@@ -116,7 +116,7 @@ async function loadMainModule(loadOptions: LoadMainModuleOptions = {}) {
     checkForUpdate: vi.fn(async () => ({ status: 'available' })),
     downloadUpdate: vi.fn(async () => undefined),
     fetchChangelog: vi.fn(async () => 'Current changelog'),
-    getUpdateStatus: vi.fn(() => ({ status: 'idle' })),
+    getUpdateStatus: vi.fn<() => { status: string; update?: { status: string } }>(() => ({ status: 'idle' })),
     initAutoUpdater: vi.fn(),
     installUpdate: vi.fn(),
     startAutoCheckSchedule: vi.fn(),
@@ -325,6 +325,22 @@ describe('electron main process wiring', () => {
       }),
     );
     expect(context.appMock.quit).toHaveBeenCalled();
+  });
+
+  it.runIf(process.platform === 'win32')('only starts a downloaded Windows update after a committed handoff', async () => {
+    vi.stubEnv('APPDATA', 'C:/Roaming');
+    const context = await loadMainModule();
+    context.updateManagerMock.getUpdateStatus.mockReturnValue({ status: 'downloaded', update: { status: 'downloaded' } });
+    await context.appEvents.ready();
+
+    expect(() => context.ipcHandlers['update:install']()).toThrow('Windows library transfer is not ready');
+    const id = await context.ipcHandlers['windows-handoff:begin']();
+    expect(context.backupWriterMock.begin).toHaveBeenCalledWith(resolve('C:/Roaming/notation-labs-tauri-handoff/library.zip'));
+    expect(() => context.ipcHandlers['update:install'](id)).toThrow('Windows library transfer is not ready');
+    await context.ipcHandlers['windows-handoff:staged'](id);
+    context.ipcHandlers['update:install'](id);
+    expect(context.updateManagerMock.installUpdate).toHaveBeenCalledOnce();
+    expect(() => context.ipcHandlers['update:install'](id)).toThrow('Windows library transfer is not ready');
   });
 
   it('wraps updater errors and toggles the auto-check scheduler', async () => {

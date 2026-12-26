@@ -1,4 +1,5 @@
 import type { Character, Combo, Game, UserSettings } from '@/lib/types';
+import type { WindowsHandoff } from './windowsHandoffContract';
 
 export interface VideoReference {
   id: string;
@@ -36,6 +37,7 @@ export interface BackupSession {
   updatedAt: number;
   settings?: UserSettings;
   includeVideos?: boolean;
+  windowsHandoff?: WindowsHandoff;
 }
 
 export const BACKUP_RECORD_BATCH = 128;

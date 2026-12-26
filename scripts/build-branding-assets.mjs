@@ -57,12 +57,22 @@ try {
     );
     const png = Buffer.from(data, 'base64');
     if (size <= 256) frames.push({ size, png });
-    if (size === 1024)
+    if (size === 1024) {
       await writeFile(new URL('icon.png', buildDirectory), png);
+      const header = Buffer.alloc(16);
+      header.write('icns', 0);
+      header.writeUInt32BE(16 + png.length, 4);
+      header.write('ic10', 8);
+      header.writeUInt32BE(8 + png.length, 12);
+      await writeFile(
+        new URL('app-icon.icns', branding),
+        Buffer.concat([header, png]),
+      );
+    }
   }
   const ico = iconFile(frames);
   await writeFile(new URL('icon.ico', buildDirectory), ico);
 } finally {
   await browser.close();
 }
-console.log('Built build/icon.ico and build/icon.png');
+console.log('Built the Windows, macOS, and PNG app icons');

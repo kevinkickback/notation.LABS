@@ -64,10 +64,15 @@ export function UpdateProgressModal({
     open,
     version,
   );
-  const dismiss = () => onOpenChange(false);
+  const preparingLibrary =
+    installing && !!window.electronAPI?.beginWindowsHandoff;
+  const changeOpen = (next: boolean) => {
+    if (next || !installing) onOpenChange(next);
+  };
+  const dismiss = () => changeOpen(false);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="max-w-[400px]" hideCloseButton>
         <DialogHeader>
           <DialogTitle accented>
@@ -80,9 +85,11 @@ export function UpdateProgressModal({
             {phase === 'downloading' &&
               'You can keep working while the update downloads.'}
             {phase === 'downloaded' &&
-              (installing
-                ? 'Restarting to install the update…'
-                : 'Restart the app when you’re ready to install the update.')}
+              (preparingLibrary
+                ? 'Preparing your library for the update…'
+                : installing
+                  ? 'Restarting to install the update…'
+                  : 'Restart the app when you’re ready to install the update.')}
             {phase === 'error' &&
               (error ?? status.error ?? 'An error occurred during download.')}
             {phase === 'cancelled' && 'The download was cancelled.'}
@@ -107,7 +114,12 @@ export function UpdateProgressModal({
           </div>
         )}
         <DialogFooter className="flex-wrap">
-          <Button variant="outline" data-dialog-dismiss onClick={dismiss}>
+          <Button
+            variant="outline"
+            data-dialog-dismiss
+            onClick={dismiss}
+            disabled={installing}
+          >
             {phase === 'downloading'
               ? 'Continue working'
               : phase === 'downloaded'
@@ -134,7 +146,9 @@ export function UpdateProgressModal({
                 })
               }
             >
-              Restart and install
+              {preparingLibrary
+                ? 'Preparing library and restarting…'
+                : 'Restart and install'}
             </Button>
           )}
           {phase === 'error' && (

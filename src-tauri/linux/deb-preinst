@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+
+case "${1-}" in install|upgrade) ;; *) exit 0 ;; esac
+[ "${DPKG_ROOT:-/}" = / ] || exit 0
+
+package=notation-labs-tauri
+directory='/opt/Notation Labs'
+legacy="$directory/notation-labs"
+retained="$directory/notation-labs-electron"
+
+owner=$(dpkg-divert --listpackage "$legacy")
+[ "$owner" != "$package" ] || exit 0
+[ -e "$legacy" ] || exit 0
+
+# The running Electron process keeps its executable inode. Preserve that inode
+# before postinst swaps the old launcher path, without touching its resources.
+[ -z "$owner" ]
+[ "$(realpath -e -- "$directory")" = "$directory" ]
+[ "$(stat -c '%u' -- "$directory")" = 0 ]
+[ -z "$(find "$directory" -maxdepth 0 -perm /022 -print)" ]
+[ -f "$legacy" ]
+[ ! -L "$legacy" ]
+[ "$(stat -c '%u' -- "$legacy")" = 0 ]
+dpkg-query --search "$legacy" | grep -Fxq "notation-labs: $legacy"
+if [ -e "$retained" ] || [ -L "$retained" ]; then
+    [ ! -L "$retained" ]
+    [ "$legacy" -ef "$retained" ]
+else
+    ln -- "$legacy" "$retained"
+fi
+dpkg-divert --package "$package" --add --no-rename --divert "$retained" "$legacy"

@@ -145,6 +145,7 @@ export async function writeZipBackup(
     exported: new Date().toISOString(),
     counts: snapshot.counts,
     settings: snapshot.settings,
+    windowsHandoff: snapshot.windowsHandoff,
   });
   await add(
     'backup.json',

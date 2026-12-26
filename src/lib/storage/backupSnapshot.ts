@@ -5,6 +5,7 @@ import {
   type BackupFilter,
   closeBackupSelection,
 } from '@/lib/backup/selectionClosure';
+import { windowsHandoffSchema } from '@/lib/backup/windowsHandoffContract';
 import { settingsSchema } from '@/lib/schemas';
 import {
   createBackupSession,
@@ -44,6 +45,7 @@ export async function loadBackupSnapshot(
   signal?: AbortSignal,
   includeVideos = true,
   onPreparing?: (current: number, total: number) => void,
+  windowsHandoffId?: string,
 ): Promise<BackupSnapshot> {
   // Migrated libraries skip all payload reads. Legacy buffers migrate one at a time.
   if (includeVideos) {
@@ -91,6 +93,7 @@ export async function loadBackupSnapshot(
         db.demoVideos,
         db.backupRecords,
         db.backupSessions,
+        ...(windowsHandoffId ? [db.notifications, db.notificationCursors] : []),
       ],
       async () => {
         let selected:
@@ -140,6 +143,23 @@ export async function loadBackupSnapshot(
         snapshot.settings = settings
           ? settingsSchema.parse(settings)
           : undefined;
+        if (windowsHandoffId) {
+          snapshot.windowsHandoff = windowsHandoffSchema.parse({
+            id: windowsHandoffId,
+            notifications: await db.notifications.toArray(),
+            updaterCursor: await db.notificationCursors.get('updater'),
+          });
+          for await (const batch of recordBatches(db.demoVideos)) {
+            const references = batch.map((video) => {
+              if ('payloadId' in video) return video;
+              throw new Error(
+                'A legacy demo video could not be prepared for transfer',
+              );
+            });
+            await stageBackupRecords(session.id, 'videos', references);
+            snapshot.counts.videos += references.length;
+          }
+        }
         for await (const batch of recordBatches(db.games)) {
           signal?.throwIfAborted();
           const records = selected
@@ -167,7 +187,7 @@ export async function loadBackupSnapshot(
             : batch;
           await stageBackupRecords(session.id, 'combos', records);
           snapshot.counts.combos += records.length;
-          if (includeVideos) {
+          if (includeVideos && !windowsHandoffId) {
             const candidates = collectLocalVideoIds(records);
             const pinned = await db.backupRecords.bulkGet(
               candidates.map((id) => stagedRecordId(session.id, 'videos', id)),

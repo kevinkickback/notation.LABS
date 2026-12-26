@@ -14,12 +14,13 @@ async function loadUpdateManager(options: { isPackaged?: boolean; version?: stri
   const mainWindow = { isDestroyed: vi.fn(() => false), webContents: { send: vi.fn() } };
   const netFetch = options.fetchImpl ?? vi.fn().mockResolvedValue({ ok: true, json: async () => ({ body: 'Release notes' }) });
   const shellOpenExternal = vi.fn();
-  const appMock = { isPackaged: options.isPackaged ?? true, getVersion: vi.fn(() => options.version ?? '1.0.0') };
+  const appMock = { isPackaged: options.isPackaged ?? true, getVersion: vi.fn(() => options.version ?? '1.0.0'), quit: vi.fn() };
   class CancellationTokenMock {
     cancelled = false;
     cancel = vi.fn(() => { this.cancelled = true; });
   }
   const autoUpdaterMock = {
+    channel: undefined as string | undefined,
     autoDownload: true, autoInstallOnAppQuit: true, allowDowngrade: true, forceDevUpdateConfig: false,
     on: vi.fn((name: string, listener: (...args: unknown[]) => void) => events.on(name, listener)),
     checkForUpdates: vi.fn(), downloadUpdate: vi.fn(), quitAndInstall: vi.fn(),
@@ -31,7 +32,7 @@ async function loadUpdateManager(options: { isPackaged?: boolean; version?: stri
   vi.doMock('electron-updater', () => ({ autoUpdater: autoUpdaterMock, CancellationToken: CancellationTokenMock }));
   const module = await import('../../electron/updateManager');
   module.initAutoUpdater();
-  return { module, events, emit: events.emit.bind(events), autoUpdaterMock, mainWindow, netFetch, shellOpenExternal };
+  return { module, events, emit: events.emit.bind(events), autoUpdaterMock, appMock, mainWindow, netFetch, shellOpenExternal };
 }
 afterEach(() => {
   delete process.env.PORTABLE_EXECUTABLE_DIR;
@@ -63,6 +64,41 @@ describe('isUpdateEligible', () => {
 
 
 describe('updateManager', () => {
+  it.runIf(process.platform === 'win32')('uses the separate transition channel for the installed bridge', async () => {
+    const { autoUpdaterMock } = await loadUpdateManager();
+    expect(autoUpdaterMock.channel).toBe('tauri-transition');
+    expect(autoUpdaterMock.allowDowngrade).toBe(false);
+  });
+
+  it('keeps Electron available on macOS until the native install verifies its snapshot', async () => {
+    const verification = deferred<void>();
+    const installMacosTransition = vi.fn(() => verification.promise);
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    if (!platform) throw new Error('Missing process platform');
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    vi.doMock('../../electron/macosTransition', () => ({ installMacosTransition }));
+    try {
+      const context = await loadUpdateManager();
+      expect(context.autoUpdaterMock.channel).toBe('tauri-transition');
+      expect(context.autoUpdaterMock.autoInstallOnAppQuit).toBe(false);
+      context.emit('update-available', { version: '2.0.0' });
+      context.autoUpdaterMock.downloadUpdate.mockImplementation(async () => {
+        context.emit('update-downloaded', { version: '2.0.0', downloadedFile: '/cache/native.zip' });
+      });
+      await context.module.downloadUpdate();
+      const installing = context.module.installUpdate('snapshot-id');
+      expect(installMacosTransition).toHaveBeenCalledWith('/cache/native.zip', '2.0.0', 'snapshot-id');
+      expect(context.autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled();
+      expect(context.appMock.quit).not.toHaveBeenCalled();
+      verification.resolve();
+      await installing;
+      expect(context.appMock.quit).toHaveBeenCalledOnce();
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+      vi.doUnmock('../../electron/macosTransition');
+    }
+  });
+
   it('keeps a transition identity through metadata changes and creates a new identity for a retry', async () => {
     const fetch = deferred<{ ok: boolean; json: () => Promise<{ body: string }> }>();
     const context = await loadUpdateManager({ fetchImpl: vi.fn().mockReturnValue(fetch.promise) });

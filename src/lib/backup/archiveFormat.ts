@@ -15,6 +15,7 @@ import {
 import type { Character, Game } from '@/lib/types';
 import { base64ToArrayBuffer } from './base64';
 import { BACKUP_RECORD_BYTES, encodeBackupRecord } from './capabilities';
+import { windowsHandoffSchema } from './windowsHandoffContract';
 
 const sizeSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const archiveManifestSchema = z.object({
@@ -27,6 +28,7 @@ export const archiveManifestSchema = z.object({
     videos: sizeSchema,
   }),
   settings: settingsSchema.optional(),
+  windowsHandoff: windowsHandoffSchema.optional(),
 });
 export const archiveImageSchema = z.object({
   path: z.string().regex(/^images\/[gc]-\d+\.bin$/),

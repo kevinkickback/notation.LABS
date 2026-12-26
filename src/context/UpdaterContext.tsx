@@ -13,6 +13,7 @@ import { useSettings } from '@/context/SettingsContext';
 import { recordNotification } from '@/lib/application/notificationCommands';
 import { reportError } from '@/lib/errors';
 import { notify } from '@/lib/notifications';
+import { desktopUpdater } from '@/lib/updater/desktopUpdater';
 import {
   INITIAL_UPDATE_STATUS,
   type UpdateDetails,
@@ -130,7 +131,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const api = window.electronAPI;
+    const api = desktopUpdater();
     if (!api) return;
     let active = true;
     const unsubscribe = api.onUpdateStatus((next) => {
@@ -149,13 +150,13 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
   }, [receiveStatus]);
 
   useEffect(() => {
-    void window.electronAPI
+    void desktopUpdater()
       ?.setAutoCheck(settings.autoUpdate)
       .catch((error) => reportError('UpdaterProvider.setAutoCheck', error));
   }, [settings.autoUpdate]);
 
   const checkForUpdate = useCallback(async () => {
-    const check = window.electronAPI?.checkForUpdate;
+    const check = desktopUpdater()?.checkForUpdate;
     if (!check)
       throw new Error(UNAVAILABLE_RESPONSE.error ?? 'Updates unavailable');
     const result = await check();
@@ -166,7 +167,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
 
   const downloadUpdate = useCallback((): Promise<UpdateIPCResponse<null>> => {
     if (downloadPromise.current) return downloadPromise.current;
-    const download = window.electronAPI?.downloadUpdate;
+    const download = desktopUpdater()?.downloadUpdate;
     if (!download) return Promise.resolve(UNAVAILABLE_RESPONSE);
     const update = latestStatus.current.update;
     if (!update?.isPortable) {
@@ -210,7 +211,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
 
   const cancelUpdate = useCallback(async () => {
     try {
-      const result = await (window.electronAPI?.cancelUpdate() ??
+      const result = await (desktopUpdater()?.cancelUpdate() ??
         UNAVAILABLE_RESPONSE);
       if (!result.success && latestStatus.current.status === 'downloading')
         notify.error(result.error ?? 'Could not cancel the download.');
@@ -227,7 +228,19 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const installUpdate = useCallback(async () => {
-    await window.electronAPI?.installUpdate();
+    const api = window.electronAPI;
+    if (!api) {
+      await desktopUpdater()?.installUpdate();
+      return;
+    }
+    if (!api.beginWindowsHandoff || !api.finishWindowsHandoff) {
+      await api.installUpdate();
+      return;
+    }
+    const { stageWindowsHandoff } = await import(
+      '@/lib/backup/stageWindowsHandoff'
+    );
+    await api.installUpdate(await stageWindowsHandoff());
   }, []);
   const showAvailableUpdate = useCallback(
     (update = latestStatus.current.update) => {

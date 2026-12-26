@@ -38,6 +38,7 @@ export const db = new Dexie('FightingGameComboTracker') as Dexie & {
   backupRecords: EntityTable<StagedBackupRecord, 'id'>;
   notifications: EntityTable<NotificationEntry, 'id'>;
   notificationCursors: EntityTable<{ id: 'updater'; eventId: string }, 'id'>;
+  desktopHandoffs: EntityTable<{ id: 'electron'; snapshotId: string }, 'id'>;
 };
 
 db.version(1).stores({
@@ -124,3 +125,4 @@ db.version(7).stores({
 // Device-only history is intentionally outside library snapshots and backups.
 db.version(8).stores({ notifications: 'id, createdAt' });
 db.version(9).stores({ notificationCursors: 'id' });
+db.version(10).stores({ desktopHandoffs: 'id' });

@@ -4,6 +4,7 @@ import {
   autoUpdater,
   CancellationToken,
   type ProgressInfo,
+  type UpdateDownloadedEvent,
   type UpdateInfo,
 } from 'electron-updater';
 import { valid } from 'semver';
@@ -13,6 +14,8 @@ import {
   type UpdateState,
   type UpdateStatus,
 } from '../src/lib/updater/ipcContract';
+import { installLinuxTransition } from './linuxTransition';
+import { installMacosTransition } from './macosTransition';
 import { isSafeExternalUrl } from './security';
 import { isUpdateEligible } from './updatePolicy';
 
@@ -34,6 +37,7 @@ let startupCheckTimeout: ReturnType<typeof setTimeout> | null = null;
 let devSimInterval: ReturnType<typeof setInterval> | null = null;
 let isPortableMode = false;
 let initialized = false;
+let downloadedInstaller: UpdateDownloadedEvent | undefined;
 
 function publish(state: UpdateState): UpdateStatus {
   const transition =
@@ -133,6 +137,17 @@ export function initAutoUpdater() {
   if (initialized) return;
   initialized = true;
   isPortableMode = !!process.env.PORTABLE_EXECUTABLE_DIR;
+  // Older Electron releases still use the stable channel to reach the bridge.
+  if (
+    (process.platform === 'win32' ||
+      process.platform === 'linux' ||
+      process.platform === 'darwin') &&
+    app.isPackaged &&
+    !isPortableMode
+  )
+    autoUpdater.channel = 'tauri-transition';
+  if (process.platform === 'linux' || process.platform === 'darwin')
+    autoUpdater.disableDifferentialDownload = true;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowDowngrade = false;
@@ -171,12 +186,13 @@ export function initAutoUpdater() {
       },
     });
   });
-  autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
+  autoUpdater.on('update-downloaded', (info: UpdateDownloadedEvent) => {
     if (
       currentStatus.status !== 'downloading' ||
       currentStatus.update.version !== info.version
     )
       return;
+    downloadedInstaller = info;
     publish({
       status: 'downloaded',
       update: { ...currentStatus.update, status: 'downloaded' },
@@ -346,8 +362,32 @@ export function cancelDownload(): boolean {
   return true;
 }
 
-export function installUpdate(): void {
+export function installUpdate(snapshotId?: string): void | Promise<void> {
   if (!app.isPackaged || currentStatus.update?.status !== 'downloaded') return;
+  if (process.platform === 'linux' || process.platform === 'darwin') {
+    if (
+      !snapshotId ||
+      downloadedInstaller?.version !== currentStatus.update.version
+    )
+      throw new Error(
+        'The transition package or library snapshot is unavailable',
+      );
+    const install =
+      process.platform === 'darwin'
+        ? installMacosTransition
+        : installLinuxTransition;
+    return install(
+      downloadedInstaller.downloadedFile,
+      downloadedInstaller.version,
+      snapshotId,
+    ).then(
+      () => app.quit(),
+      (error: unknown) => {
+        console.error('Desktop update handoff failed', error);
+        throw error;
+      },
+    );
+  }
   autoUpdater.quitAndInstall(true, true);
 }
 

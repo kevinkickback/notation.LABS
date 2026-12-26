@@ -23,6 +23,7 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
+      transition: ${{ steps.release.outputs.transition }}
     steps:
       - name: Require the current main revision
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -56,11 +57,22 @@ jobs:
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
             | LC_ALL=C sort -u \
             > release-metadata/published-tags.txt
+          if [[ -s release-metadata/published-tags.txt ]]; then
+            latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")"
+            if jq -e 'any(.assets[]; .name == "tauri-updates.json")' <<<"$latest" > /dev/null; then
+              tag="$(jq -er '.tag_name' <<<"$latest")"
+              gh release download "$tag" --pattern tauri-updater-public-key.txt \
+                --output release-metadata/published-native-key.txt
+            fi
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
       - name: Validate release version and changelog
         id: release
+        env:
+          TRANSITION_TAG: ${{ vars.NOTATION_TRANSITION_TAG }}
+          NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
         shell: bash
         run: |
           version="$(node -p "require('./package.json').version")"
@@ -71,6 +83,22 @@ jobs:
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ -f release-metadata/published-native-key.txt ]]; then
+            if [[ "$TRANSITION_TAG" == "$tag" ]]; then
+              echo "::error::A Tauri release is already live. Electron feeds can only ship in the first one."
+              exit 1
+            fi
+            if [[ "$(cat release-metadata/published-native-key.txt)" != "$NOTATION_UPDATER_PUBLIC_KEY" ]]; then
+              echo "::error::The updater key differs from the key used by the latest published Tauri release."
+              exit 1
+            fi
+            echo "transition=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$TRANSITION_TAG" == "$tag" ]]; then
+            echo "transition=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Set NOTATION_TRANSITION_TAG to $tag for the first Tauri release."
+            exit 1
+          fi
       - name: Preserve validated release notes and tags
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -177,13 +205,14 @@ jobs:
             echo "initial_tag_sha=" >> "$GITHUB_OUTPUT"
           fi
 
-  build:
-    name: Build (${{ matrix.os }})
+  native-build:
+    name: Build signed native packages (${{ matrix.os }})
     needs: [validate-source, release-state]
+    environment: tauri-release-signing
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-26.04]
+        os: [windows-latest, macos-15, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -197,30 +226,114 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
-      - name: Audit shipped Electron runtime
-        run: npm run audit:electron
-      - name: Build artifacts and update manifests without publishing
-        run: npm run build:app
-      - name: Preserve build artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - run: npm audit --omit=dev --audit-level=high
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2t64
+      - if: runner.os == 'Windows'
+        run: choco install nsis -y --no-progress
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Set up Python for the embedded migration reader
+        if: runner.os != 'macOS'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          name: release-build-${{ matrix.os }}
+          python-version: '3.13.12'
+      - name: Set up universal Python for the macOS migration reader
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          pkg="$RUNNER_TEMP/notation-python.pkg"
+          curl --proto '=https' --fail --location --retry 3 \
+            https://www.python.org/ftp/python/3.13.12/python-3.13.12-macos11.pkg -o "$pkg"
+          pkgutil --check-signature "$pkg" | grep -F 'Developer ID Installer: Python Software Foundation (DJ3H93M7VJ)'
+          spctl --assess --type install "$pkg"
+          sudo installer -pkg "$pkg" -target /
+          echo "NOTATION_PROFILE_READER_PYTHON=/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13" >> "$GITHUB_ENV"
+      - name: Prepare macOS notarization key
+        if: runner.os == 'macOS'
+        env:
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          test -n "$APPLE_API_PRIVATE_KEY"
+          umask 077
+          printf '%s' "$APPLE_API_PRIVATE_KEY" > "$RUNNER_TEMP/notation-notary.p8"
+          printf 'APPLE_API_KEY_PATH=%s\n' "$RUNNER_TEMP/notation-notary.p8" >> "$GITHUB_ENV"
+      - name: Build and sign native packages
+        run: npm run build:native-release
+        env:
+          NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && vars.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && vars.APPLE_API_ISSUER || '' }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && vars.APPLE_API_KEY || '' }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-build-${{ matrix.os }}
           path: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
-            release/*.blockmap
-            release/latest*.yml
+            release/native/*
+            !release/native/tauri-updater-public-key.txt
           if-no-files-found: error
           retention-days: 1
-          overwrite: true
+
+  native-release-assets:
+    name: Verify the native release
+    needs: [validate-source, native-build]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-notes
+          path: release-metadata
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: native-build-*
+          path: native-input
+          merge-multiple: true
+      - name: Install the release signature verifier
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+      - name: Assemble the native release
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.validate-source.outputs.version }}
+          RELEASE_TRANSITION: ${{ needs.validate-source.outputs.transition }}
+          NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
+        run: |
+          mkdir -p release-metadata
+          args=()
+          if [[ "$RELEASE_TRANSITION" == "true" ]]; then args+=(--transition); fi
+          node scripts/assemble-native-release.mjs "$RELEASE_VERSION" native-input release-artifacts release-metadata/native-assets.sha256 release-metadata/release-notes.md "${args[@]}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-release-assets
+          path: release-artifacts/*
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-release-inventory
+          path: release-metadata/native-assets.sha256
+          if-no-files-found: error
+          retention-days: 1
 
   publish-release:
     name: Create and populate draft release
-    needs: [validate-source, release-state, build]
+    needs: [validate-source, release-state, native-release-assets]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -238,66 +351,26 @@ jobs:
         with:
           name: release-notes
           path: release-metadata
-      - name: Download build artifacts
+      - name: Download verified native artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: release-build-*
+          name: native-release-assets
           path: release-artifacts
-          merge-multiple: true
-      - name: Validate completed artifact bundle
+      - name: Download native release checksums
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: native-release-inventory
+          path: release-metadata
+      - name: Verify the assembled native release
         shell: bash
         run: |
-          require_file() {
-            if [[ ! -s "release-artifacts/$1" ]]; then
-              echo "::error::Missing or empty completed build artifact: $1"
-              exit 1
-            fi
-          }
-
-          require_manifest() {
-            local manifest="$1"
-            local expected="$2"
-            local manifest_path="release-artifacts/$manifest"
-            if [[ "$(grep -Fxc "path: $expected" "$manifest_path" || true)" -ne 1 ]] ||
-               [[ "$(grep -Fxc "  - url: $expected" "$manifest_path" || true)" -ne 1 ]] ||
-               ! grep -Eq '^sha512: [A-Za-z0-9+/=]+$' "$manifest_path"; then
-              echo "::error::$manifest does not describe the expected artifact $expected."
-              exit 1
-            fi
-          }
-
-          require_file "Notation-Labs-$RELEASE_VERSION-Win.exe"
-          require_file "Notation-Labs-$RELEASE_VERSION-Win-Portable.exe"
-          require_file "Notation-Labs-$RELEASE_VERSION-Win.exe.blockmap"
-          require_file "Notation-Labs-$RELEASE_VERSION-Mac.dmg"
-          require_file "Notation-Labs-$RELEASE_VERSION-Mac.dmg.blockmap"
-          require_file "Notation-Labs-$RELEASE_VERSION-Linux.AppImage"
-          require_file "Notation-Labs-$RELEASE_VERSION-Linux.deb"
-          require_file 'latest.yml'
-          require_file 'latest-mac.yml'
-          require_file 'latest-linux.yml'
-
-          require_manifest 'latest.yml' "Notation-Labs-$RELEASE_VERSION-Win.exe"
-          require_manifest 'latest-mac.yml' "Notation-Labs-$RELEASE_VERSION-Mac.dmg"
-          require_manifest 'latest-linux.yml' "Notation-Labs-$RELEASE_VERSION-Linux.AppImage"
-
-          shopt -s nullglob
-          artifact_files=(release-artifacts/*)
-          if [[ "${#artifact_files[@]}" -ne 10 ]]; then
-            echo "::error::Expected exactly 10 release artifacts; found ${#artifact_files[@]}."
-            printf '%s\n' "${artifact_files[@]}"
-            exit 1
-          fi
-      - name: Attest build provenance
+          cd release-artifacts
+          sha256sum --strict --check ../release-metadata/native-assets.sha256
+          diff -u <(cut -c 67- ../release-metadata/native-assets.sha256 | LC_ALL=C sort) <(printf '%s\n' * | LC_ALL=C sort)
+      - name: Attest newly built native packages
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-path: |
-            release-artifacts/*.exe
-            release-artifacts/*.dmg
-            release-artifacts/*.AppImage
-            release-artifacts/*.deb
-            release-artifacts/*.blockmap
-            release-artifacts/latest*.yml
+          subject-path: release-artifacts/Notation-Labs-${{ needs.validate-source.outputs.version }}-*-Tauri.*
       - name: Create draft from completed artifacts
         shell: bash
         env:
@@ -447,6 +520,11 @@ jobs:
         with:
           name: release-notes
           path: release-metadata
+      - name: Download native release checksums
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: native-release-inventory
+          path: release-metadata
       - name: Verify draft and artifacts
         shell: bash
         env:
@@ -476,7 +554,6 @@ jobs:
           fi
 
           release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/${release_ids[0]}")"
-          assets="$(jq -r '.assets[].name' <<<"$release_json")"
           empty_assets="$(jq -r '.assets[] | select(.size <= 0) | .name' <<<"$release_json")"
           actual_notes="$(jq -r '.body // ""' <<<"$release_json")"
           expected_notes="$(cat release-metadata/release-notes.md)"
@@ -493,39 +570,8 @@ jobs:
             exit 1
           fi
 
-          missing=0
-          require_asset() {
-            local expected="$1"
-            if ! grep -Fxq "$expected" <<<"$assets"; then
-              echo "::error::Missing release asset: $expected"
-              missing=1
-            fi
-          }
-
-          require_asset "Notation-Labs-$RELEASE_VERSION-Win.exe"
-          require_asset "Notation-Labs-$RELEASE_VERSION-Win-Portable.exe"
-          require_asset "Notation-Labs-$RELEASE_VERSION-Win.exe.blockmap"
-          require_asset "Notation-Labs-$RELEASE_VERSION-Mac.dmg"
-          require_asset "Notation-Labs-$RELEASE_VERSION-Mac.dmg.blockmap"
-          require_asset "Notation-Labs-$RELEASE_VERSION-Linux.AppImage"
-          require_asset "Notation-Labs-$RELEASE_VERSION-Linux.deb"
-          require_asset 'latest.yml'
-          require_asset 'latest-mac.yml'
-          require_asset 'latest-linux.yml'
-
-          asset_count="$(grep -c . <<<"$assets")"
-          if [[ "$asset_count" -ne 10 ]]; then
-            echo "::error::Expected exactly 10 release assets; found $asset_count."
-            missing=1
-          fi
-          if [[ -n "$empty_assets" ]]; then
-            echo "::error::Release contains empty assets:"
-            echo "$empty_assets"
-            missing=1
-          fi
-
-          if [[ "$missing" -ne 0 ]]; then
-            echo "Uploaded assets:"
-            echo "$assets"
-            exit 1
-          fi
+          test -z "$empty_assets"
+          expected=release-metadata/native-assets.sha256
+          actual="$(mktemp)"
+          jq -er '.assets[] | select(.size > 0) | (.digest | ltrimstr("sha256:")) + "  " + .name' <<<"$release_json" > "$actual"
+          diff -u <(LC_ALL=C sort "$expected") <(LC_ALL=C sort "$actual")

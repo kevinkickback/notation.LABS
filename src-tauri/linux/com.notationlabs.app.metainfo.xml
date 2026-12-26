@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.notationlabs.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Notation Labs</name>
+  <summary>Track and practice fighting game combos</summary>
+  <developer id="com.notationlabs">
+    <name>KevinKickback</name>
+  </developer>
+  <description>
+    <p>Build a combo library by game and character. Visualize inputs with notation icons and keep demo videos and practice notes alongside each combo.</p>
+  </description>
+  <launchable type="desktop-id">notation-labs-tauri.desktop</launchable>
+  <url type="homepage">https://github.com/kevinkickback/notation.LABS</url>
+  <content_rating type="oars-1.1"/>
+</component>
