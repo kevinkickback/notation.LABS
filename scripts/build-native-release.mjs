@@ -125,7 +125,7 @@ async function buildRelease() {
       '-Linux-Tauri.AppImage',
     );
   } else if (process.platform === 'darwin') {
-    // Use the ad-hoc identity in the macOS config even if the shell has Apple credentials.
+    // Keep the release ad-hoc even if the shell has Apple credentials.
     for (const name of Object.keys(env)) {
       if (name.startsWith('APPLE_')) delete env[name];
     }
@@ -139,7 +139,10 @@ async function buildRelease() {
       'universal-apple-darwin',
       '--config',
       JSON.stringify({
-        bundle: { createUpdaterArtifacts: true },
+        bundle: {
+          createUpdaterArtifacts: true,
+          macOS: { signingIdentity: '-' },
+        },
         plugins: { updater: { pubkey: key } },
       }),
     );

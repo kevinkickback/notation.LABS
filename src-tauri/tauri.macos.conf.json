@@ -22,8 +22,7 @@
     "shortDescription": "Track and practice fighting game combos",
     "icon": ["../src/assets/branding/app-icon.icns", "../build/icon.png"],
     "macOS": {
-      "minimumSystemVersion": "13.0",
-      "signingIdentity": "-"
+      "minimumSystemVersion": "13.0"
     }
   }
 }

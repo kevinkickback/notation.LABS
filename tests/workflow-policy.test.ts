@@ -33,12 +33,13 @@ describe('workflow policy', () => {
   });
 
   test('builds macOS with ad-hoc signing and keeps updater signing enabled', async () => {
-    const [workflow, config] = await Promise.all([
+    const [workflow, builder] = await Promise.all([
       readWorkflow('release.yml'),
-      readFile(resolve(process.cwd(), 'src-tauri', 'tauri.macos.conf.json'), 'utf8'),
+      readFile(resolve(process.cwd(), 'scripts', 'build-native-release.mjs'), 'utf8'),
     ]);
 
-    expect(JSON.parse(config).bundle.macOS.signingIdentity).toBe('-');
+    expect(builder).toContain("macOS: { signingIdentity: '-' }");
+    expect(builder).toContain('createUpdaterArtifacts: true');
     expect(workflow).toContain('TAURI_SIGNING_PRIVATE_KEY:');
     expect(workflow).not.toMatch(/(?:secrets|vars)\.APPLE_/);
   });
