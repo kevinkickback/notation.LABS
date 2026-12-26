@@ -25,6 +25,13 @@ describe('workflow policy', () => {
     await expect(access(workflowPath('merge.yml'))).rejects.toThrow();
   });
 
+  test('runs the macOS transition rehearsal only on manual dispatch', async () => {
+    const workflow = await readWorkflow('macos-transition.yml');
+
+    expect(workflow).toContain('workflow_dispatch:');
+    expect(workflow).not.toMatch(/^\s*pull_request(?:_target)?:/m);
+  });
+
   test('creates a complete draft only from a protected current-main dispatch', async () => {
     const workflow = await readWorkflow('release.yml');
 

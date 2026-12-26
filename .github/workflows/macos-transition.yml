@@ -2,19 +2,6 @@ name: macOS transition rehearsal
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - '.github/workflows/macos-transition.yml'
-      - 'electron/**'
-      - 'src-tauri/**'
-      - 'src/lib/backup/**'
-      - 'src/lib/storage/**'
-      - 'src/main.tsx'
-      - 'src/assets/branding/app-icon.icns'
-      - 'scripts/*macos*'
-      - 'tests/lib/backup/windowsHandoff.test.ts'
-      - 'package*.json'
 
 permissions:
   contents: read
@@ -52,7 +39,7 @@ jobs:
         run: |
           test "$(uname -m)" = "$REHEARSAL_MACHINE"
           # Verification must use the staged archive even with an embedded reader.
-          npm run build:tauri -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
+          npm run build -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
       - name: Verify snapshot rejection, recovery, and restart
         run: |
           app='src-tauri/target/release/bundle/macos/Notation Labs (Tauri).app'

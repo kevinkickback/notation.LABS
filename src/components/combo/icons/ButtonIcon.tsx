@@ -29,9 +29,10 @@ export function ButtonIcon({
     notationProfile === 'tekken'
       ? getTekkenButtonIcon(button, accentColor)
       : undefined;
+  const renderedSize = image ? Math.round(size * 1.2) : size;
   const svgProps = {
-    width: size,
-    height: size,
+    width: renderedSize,
+    height: renderedSize,
     viewBox: '0 0 36 36',
     className,
     style: { color: readableColor(color) },

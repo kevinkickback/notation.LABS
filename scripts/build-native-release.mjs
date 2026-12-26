@@ -11,14 +11,14 @@ import {
 import { join, resolve } from 'node:path';
 import { UUID } from 'builder-util-runtime';
 import {
+  packageProfileReader,
+  profileReaderWorkspace,
+} from '../migration/electron-profile/package-profile-reader.mjs';
+import {
   isStableVersion,
   publicKeyFile,
   releaseKey,
 } from './native-release-assets.mjs';
-import {
-  packageProfileReader,
-  profileReaderWorkspace,
-} from './package-profile-reader.mjs';
 import { downloadWebviewBootstrapper } from './windows-webview-bootstrapper.mjs';
 
 const root = resolve(import.meta.dirname, '..');
