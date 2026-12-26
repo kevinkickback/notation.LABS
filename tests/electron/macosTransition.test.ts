@@ -64,7 +64,7 @@ beforeEach(async () => {
   await writeFile(archive, 'Downloaded archive');
   mocks.exec.mockImplementation(async (command: string, args: string[]) => {
     if (command === '/usr/bin/tar') {
-      const staged = join(args[3], 'Notation Labs.app', 'Contents', 'MacOS');
+      const staged = join(args[3], 'Notation Labs (Tauri).app', 'Contents', 'MacOS');
       await mkdir(staged, { recursive: true });
       await writeFile(join(staged, 'notation-labs-tauri'), 'Native app');
     }

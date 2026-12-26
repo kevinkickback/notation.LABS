@@ -6,6 +6,8 @@ use std::{
     },
     time::Duration,
 };
+#[cfg(unix)]
+use tauri::Manager;
 use tauri::{
     async_runtime,
     ipc::Channel,
@@ -267,11 +269,36 @@ pub async fn install_native_update(
         .filter(|offer| offer.update.version == version)
         .and_then(|offer| Some((offer.update.clone(), offer.bytes.clone()?)))
         .ok_or("Download the update before installing it.")?;
+    // The bridge passes a one-shot verification flag and closes its readiness
+    // pipe after acceptance. A successor must start with neither.
+    #[cfg(unix)]
+    let clean_restart = if app.state::<crate::Verification>().0.is_some() {
+        Some(
+            tauri::process::current_binary(&app.env())
+                .map_err(|_| "Could not find the executable for the updated app.")?,
+        )
+    } else {
+        None
+    };
     state.installing.store(true, Ordering::Release);
     let result = async_runtime::spawn_blocking(move || valid.0.install(valid.1.as_slice())).await;
     state.installing.store(false, Ordering::Release);
     match result {
-        Ok(Ok(())) => app.restart(),
+        Ok(Ok(())) => {
+            #[cfg(unix)]
+            if let Some(executable) = clean_restart {
+                use std::process::{Command, Stdio};
+                Command::new(executable)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn()
+                    .map_err(|_| "The update installed. Reopen Notation Labs from the app menu.")?;
+                app.exit(0);
+                return Ok(());
+            }
+            app.restart()
+        }
         _ => Err("Could not install the verified update."),
     }
 }

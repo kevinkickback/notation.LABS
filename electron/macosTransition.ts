@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { startVerifiedApp } from './desktopTransition';
 
 const exec = promisify(execFile);
-const bundleName = 'Notation Labs.app';
+const bundleName = 'Notation Labs (Tauri).app';
 const bundleId = 'com.notationlabs.tauri';
 const nativeExecutable = 'Contents/MacOS/notation-labs-tauri';
 
@@ -47,7 +47,7 @@ export async function installMacosTransition(
     throw new Error('The user Applications folder is unavailable');
   }
 
-  const destination = join(applications, 'Notation Labs (Tauri).app');
+  const destination = join(applications, bundleName);
   const staging = await mkdtemp(join(applications, '.notation-labs-'));
   const candidate = join(staging, bundleName);
   let reserved = false;
