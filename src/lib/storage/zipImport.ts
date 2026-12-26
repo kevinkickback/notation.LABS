@@ -391,6 +391,8 @@ async function stageZipBackup(
     }
     // The offline reader captures saved records before Electron's normal
     // startup migrations have added settings introduced by later versions.
+    const { notebookOpenPages: _notebookOpenPages, ...handoffDefaults } =
+      DEFAULT_SETTINGS;
     const manifest = archiveManifestSchema.parse(
       windowsHandoff &&
         typeof json === 'object' &&
@@ -398,7 +400,7 @@ async function stageZipBackup(
         'settings' in json &&
         typeof json.settings === 'object' &&
         json.settings !== null
-        ? { ...json, settings: { ...DEFAULT_SETTINGS, ...json.settings } }
+        ? { ...json, settings: { ...handoffDefaults, ...json.settings } }
         : json,
     );
     if (windowsHandoff && !manifest.windowsHandoff)

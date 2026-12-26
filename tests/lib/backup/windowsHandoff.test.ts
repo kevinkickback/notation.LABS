@@ -109,7 +109,7 @@ it('applies library defaults and corrects a legacy artwork label from the offlin
     exported: '2026-12-23',
     counts: { games: 1, characters: 0, combos: 0, videos: 0 },
     windowsHandoff: { id: snapshotId, notifications: [] },
-    settings: { colorTheme: 'light' },
+    settings: { colorTheme: 'light', notesDefaultOpen: true },
   }, {
     'games.ndjson': new TextEncoder().encode(JSON.stringify(game) + '\n'),
     'characters.ndjson': new Uint8Array(),
@@ -124,5 +124,6 @@ it('applies library defaults and corrects a legacy artwork label from the offlin
   expect(await db.settings.get(1)).toMatchObject({
     colorTheme: 'light',
     videoPlayerSize: DEFAULT_SETTINGS.videoPlayerSize,
+    notebookOpenPages: [game.id],
   });
 });

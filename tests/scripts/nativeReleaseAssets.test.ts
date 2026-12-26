@@ -34,11 +34,11 @@ afterEach(async () => {
   await rm(root, { force: true, recursive: true });
 });
 
-it('points the transition-only Electron manifests directly at the signed native installers', async () => {
+it('offers Windows and DEB in the Electron feeds and leaves the first AppImage download manual', async () => {
   const inventory = await assemble(true);
   for (const [name, installers] of [
     ['latest.yml', ['Win-Tauri.exe']],
-    ['latest-linux.yml', ['Linux-Tauri.AppImage', 'Linux-Tauri.deb']],
+    ['latest-linux.yml', ['Linux-Tauri.deb']],
   ] as const) {
     const feed = JSON.parse(await readFile(join(output, name), 'utf8'));
     const files = await Promise.all(installers.map(async (suffix) => {
@@ -54,6 +54,8 @@ it('points the transition-only Electron manifests directly at the signed native 
   const { platforms } = JSON.parse(await readFile(join(output, 'tauri-updates.json'), 'utf8'));
   expect(platforms['darwin-x86_64-app']).toEqual(platforms['darwin-aarch64-app']);
   expect(platforms['linux-x86_64-deb'].url).toContain(`/v${version}/${prefix}-Linux-Tauri.deb`);
+  expect(platforms['linux-x86_64-appimage'].url).toContain(`/v${version}/${prefix}-Linux-Tauri.AppImage`);
+  expect(inventory.some((line) => line.endsWith(`  ${prefix}-Linux-Tauri.AppImage`))).toBe(true);
   expect(verifySignature).toHaveBeenCalledTimes(4);
 });
 

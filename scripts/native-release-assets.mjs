@@ -134,10 +134,8 @@ export async function assembleRelease({
     const prefix = `Notation-Labs-${version}`;
     const feeds = {
       'latest.yml': [`${prefix}-Win-Tauri.exe`],
-      'latest-linux.yml': [
-        `${prefix}-Linux-Tauri.AppImage`,
-        `${prefix}-Linux-Tauri.deb`,
-      ],
+      // Electron replaces its running AppImage before Tauri can verify the transfer.
+      'latest-linux.yml': [`${prefix}-Linux-Tauri.deb`],
     };
     for (const [name, urls] of Object.entries(feeds)) {
       await writeElectronFeed(output, name, version, urls);

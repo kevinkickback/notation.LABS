@@ -22,6 +22,18 @@ fn is_external_web_link(url: &tauri::Url) -> bool {
         && url.password().is_none()
 }
 
+fn is_youtube_demo(url: &tauri::Url) -> bool {
+    is_external_web_link(url)
+        && url.host_str() == Some("www.youtube-nocookie.com")
+        && url.port().is_none()
+        && url.path().strip_prefix("/embed/").is_some_and(|id| {
+            id.len() == 11
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        })
+}
+
 #[tauri::command]
 async fn cleanup_migrated_electron() -> Result<(), String> {
     #[cfg(target_os = "linux")]
@@ -207,6 +219,18 @@ fn main() {
             let window = tauri::WebviewWindowBuilder::from_config(app, config)?.visible(!verifying);
             #[cfg(all(windows, feature = "windows-transition"))]
             let window = window.data_directory(data_directory);
+            #[cfg(target_os = "macos")]
+            let window = window.on_download(|_, event| {
+                if let tauri::webview::DownloadEvent::Requested { url, destination } = event {
+                    return url.scheme() == "blob"
+                        && (url.path().starts_with("tauri://localhost/")
+                            || url.path().starts_with("null/"))
+                        && destination
+                            .extension()
+                            .is_some_and(|extension| extension == "zip" || extension == "json");
+                }
+                true
+            });
             let handle = app.handle().clone();
             window
                 .on_navigation(move |url| {
@@ -221,7 +245,8 @@ fn main() {
                     } else {
                         ("tauri", "localhost")
                     };
-                    url.scheme() == scheme && url.host_str() == Some(host) && url.port().is_none()
+                    (url.scheme() == scheme && url.host_str() == Some(host) && url.port().is_none())
+                        || is_youtube_demo(url)
                 })
                 .on_new_window(move |url, _| {
                     if !handle.state::<Verification>().1.load(Ordering::Acquire)
@@ -263,5 +288,20 @@ mod tests {
         assert!(!allowed("https://user:secret@example.org/"));
         assert!(!allowed("http://example.org/"));
         assert!(!allowed("file:///tmp/example.html"));
+    }
+
+    #[test]
+    fn allows_the_exact_privacy_enhanced_youtube_embed_path() {
+        let allowed = |url| is_youtube_demo(&tauri::Url::parse(url).unwrap());
+        assert!(allowed(
+            "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?autoplay=1"
+        ));
+        assert!(!allowed(
+            "https://www.youtube-nocookie.com/watch?v=M7lc1UVf-VE"
+        ));
+        assert!(!allowed(
+            "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE/other"
+        ));
+        assert!(!allowed("https://example.org/embed/M7lc1UVf-VE"));
     }
 }
