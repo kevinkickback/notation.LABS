@@ -27,25 +27,30 @@ const target = resolve(
   root,
   process.env.CARGO_TARGET_DIR || 'src-tauri/target',
 );
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('APPLE_')),
+);
+env.CARGO_TARGET_DIR = target;
+
 function run(file, args) {
   execFileSync(file, args, {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env, CARGO_TARGET_DIR: target },
+    env,
   });
 }
 
 function verifyReleaseApp(app, executable) {
   run('/usr/bin/lipo', ['-verify_arch', 'x86_64', 'arm64', executable]);
   run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
-  run('/usr/bin/xcrun', ['stapler', 'validate', app]);
-  run('/usr/sbin/spctl', ['--assess', '--type', 'execute', app]);
 }
 
 const release = join(root, 'release');
 const bridge = join(release, 'mac-universal/Notation Labs.app');
 if (process.argv[2] === '--verify-bridge') {
   verifyReleaseApp(bridge, join(bridge, 'Contents/MacOS/Notation Labs'));
+  run('/usr/bin/xcrun', ['stapler', 'validate', bridge]);
+  run('/usr/sbin/spctl', ['--assess', '--type', 'execute', bridge]);
   process.exit(0);
 }
 
