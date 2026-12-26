@@ -8,7 +8,12 @@ function deferred<T>() {
   const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
   return { promise, resolve, reject };
 }
-async function loadUpdateManager(options: { isPackaged?: boolean; version?: string; fetchImpl?: ReturnType<typeof vi.fn> } = {}) {
+const hostPlatform = process.platform;
+
+async function loadUpdateManager(options: { isPackaged?: boolean; version?: string; fetchImpl?: ReturnType<typeof vi.fn>; platform?: NodeJS.Platform } = {}) {
+  if (options.platform) {
+    Object.defineProperty(process, 'platform', { value: options.platform });
+  }
   vi.resetModules();
   const events = new EventEmitter();
   const mainWindow = { isDestroyed: vi.fn(() => false), webContents: { send: vi.fn() } };
@@ -35,6 +40,7 @@ async function loadUpdateManager(options: { isPackaged?: boolean; version?: stri
   return { module, events, emit: events.emit.bind(events), autoUpdaterMock, appMock, mainWindow, netFetch, shellOpenExternal };
 }
 afterEach(() => {
+  Object.defineProperty(process, 'platform', { value: hostPlatform });
   delete process.env.PORTABLE_EXECUTABLE_DIR;
   vi.useRealTimers();
   vi.clearAllMocks();
@@ -251,7 +257,7 @@ describe('updateManager', () => {
 
   it.each([false, true])('checks and cancels preserve a ready installer, including transient error=%s', async transientError => {
     const download = deferred<void>();
-    const context = await loadUpdateManager();
+    const context = await loadUpdateManager({ platform: 'win32' });
     context.module.installUpdate();
     expect(context.autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled();
     context.emit('update-available', { version: '2.0.0' });
