@@ -441,7 +441,7 @@ test.describe('Core E2E Flows', () => {
       }
       if (profileCase.profile === 'Tekken') {
         const attack = page.getByRole('img', { name: 'Button 2, Right Punch' }).first();
-        await expect(attack).toHaveAttribute('width', '30');
+        await expect(attack).toHaveAttribute('width', '36');
         await page.evaluate(async () => {
           const path = '/src/lib/storage/indexedDbStorage.ts';
           const { indexedDbStorage } = await import(/* @vite-ignore */ path) as typeof import('../../src/lib/storage/indexedDbStorage');
@@ -454,6 +454,7 @@ test.describe('Core E2E Flows', () => {
         const editor = page.getByRole('dialog', { name: /edit combo for/i });
         const buttons = editor.getByText('Available buttons:', { exact: true }).locator('..');
         const reference = buttons.getByRole('img', { name: 'Button 2, Right Punch', exact: true });
+        await expect(reference).toHaveAttribute('width', '29');
         await expect(reference.locator('image')).toHaveAttribute('href', /%2335d07f/);
         await expect(reference.locator('circle, rect, path')).toHaveCount(0);
         await expect(buttons.getByText('2', { exact: true })).toBeVisible();
