@@ -238,7 +238,10 @@ jobs:
           pkg="$RUNNER_TEMP/notation-python.pkg"
           curl --proto '=https' --fail --location --retry 3 \
             https://www.python.org/ftp/python/3.13.12/python-3.13.12-macos11.pkg -o "$pkg"
-          pkgutil --check-signature "$pkg" | grep -F 'Developer ID Installer: Python Software Foundation (DJ3H93M7VJ)'
+          printf '%s  %s\n' b8d2eb5b6eabf583dce703027f6d4ed4b71c9bd1b05ad35d1f0c23f78e9aea76 "$pkg" | shasum -a 256 -c
+          signature="$(pkgutil --check-signature "$pkg")"
+          printf '%s\n' "$signature"
+          grep -F 'Developer ID Installer: Python Software Foundation (BMM5U3QVKW)' <<< "$signature"
           spctl --assess --type install "$pkg"
           sudo installer -pkg "$pkg" -target /
           echo "NOTATION_PROFILE_READER_PYTHON=/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13" >> "$GITHUB_ENV"

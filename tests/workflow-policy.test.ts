@@ -44,6 +44,16 @@ describe('workflow policy', () => {
     expect(workflow).not.toMatch(/(?:secrets|vars)\.APPLE_/);
   });
 
+  test('verifies the universal Python installer before installing it on macOS', async () => {
+    const workflow = await readWorkflow('release.yml');
+    const setup = workflow.slice(
+      workflow.indexOf('Set up universal Python for the macOS migration reader'),
+      workflow.indexOf('Build and sign native packages'),
+    );
+
+    expect(setup).toMatch(/shasum -a 256 -c[\s\S]*pkgutil --check-signature[\s\S]*BMM5U3QVKW[\s\S]*spctl --assess[\s\S]*sudo installer/);
+  });
+
   test('creates a complete draft only from a protected current-main dispatch', async () => {
     const workflow = await readWorkflow('release.yml');
 
