@@ -118,7 +118,6 @@ export async function assembleRelease({
       await verifySignature(join(native, name), signature);
       signatures.set(name, signature);
       add(native, name);
-      add(native, `${name}.sig`);
     }
     manifest.platforms[platform] = {
       url: `${releaseDownloads}/v${version}/${name}`,

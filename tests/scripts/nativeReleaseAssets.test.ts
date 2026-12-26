@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { assembleRelease } from '../../scripts/native-release-assets.mjs';
 
@@ -11,7 +11,6 @@ const prefix = `Notation-Labs-${version}`;
 const packages = ['win-x64-setup.exe', 'linux-x64.AppImage', 'linux-x64.deb', 'mac-universal.app.tar.gz', 'mac-universal.dmg'];
 const nativeNames = [
   ...packages.map((suffix) => `${prefix}-${suffix}`),
-  ...packages.filter((suffix) => !suffix.endsWith('.dmg')).map((suffix) => `${prefix}-${suffix}.sig`),
   'tauri-updates.json',
 ];
 const verifySignature = vi.fn();
@@ -56,13 +55,20 @@ it('offers Windows and DEB in the Electron feeds and leaves the first AppImage d
   }
   expect((await readdir(output)).filter((name) => name.endsWith('.yml')).sort())
     .toEqual(['latest-linux.yml', 'latest.yml']);
-  const { platforms } = JSON.parse(await readFile(join(output, 'tauri-updates.json'), 'utf8'));
+  const { platforms }: { platforms: Record<string, { url: string; signature: string }> } =
+    JSON.parse(await readFile(join(output, 'tauri-updates.json'), 'utf8'));
   expect(platforms['darwin-x86_64-app']).toEqual(platforms['darwin-aarch64-app']);
   expect(platforms['linux-x86_64-deb'].url).toContain(`/v${version}/${prefix}-linux-x64.deb`);
   expect(platforms['linux-x86_64-appimage'].url).toContain(`/v${version}/${prefix}-linux-x64.AppImage`);
   expect(platforms['windows-x86_64-nsis'].url).toContain(`/v${version}/${prefix}-win-x64-setup.exe`);
   expect(platforms['darwin-aarch64-app'].url).toContain(`/v${version}/${prefix}-mac-universal.app.tar.gz`);
+  for (const { url, signature } of Object.values(platforms)) {
+    const name = basename(new URL(url).pathname);
+    expect(verifySignature).toHaveBeenCalledWith(join(native, name), signature);
+    expect(signature).toBe('c2ln');
+  }
   expect((await readdir(output)).sort()).toEqual([...nativeNames, 'latest.yml', 'latest-linux.yml'].sort());
+  expect(inventory.map((line) => line.split('  ')[1])).toEqual([...nativeNames, 'latest.yml', 'latest-linux.yml'].sort());
   expect(verifySignature).toHaveBeenCalledTimes(4);
 });
 
