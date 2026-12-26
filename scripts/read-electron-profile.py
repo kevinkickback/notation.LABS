@@ -123,6 +123,15 @@ class LiveDatabase(IndexedDb):
             raise ValueError('The Electron database is damaged.')
         self._fetched_records = [r for r in records.values() if r.state == KeyState.Live]
 
+    def read_store(self, db_id, store_id, name):
+        # The pinned decoder can skip a live row with missing external metadata.
+        prefix = self.make_prefix(db_id, store_id, 1)
+        expected = sum(row.user_key.startswith(prefix) for row in self._fetched_records)
+        decoded = list(self.iterate_records(db_id, store_id))
+        if len(decoded) != expected:
+            raise ValueError(f'The Electron library contains unreadable records in {name}.')
+        return decoded
+
     def get_blob(self, db_id, store_id, raw_key, file_index):
         info = self.get_blob_info(db_id, store_id, raw_key, file_index)
         path = self._blob_dir
@@ -186,7 +195,7 @@ def rows(database):
         if store.name in seen:
             raise ValueError('The Electron database has duplicate stores.')
         seen.add(store.name)
-        result[store.name] = list(database.iterate_records(source.dbid_no, store.object_store_id))
+        result[store.name] = database.read_store(source.dbid_no, store.object_store_id, store.name)
     if not {'games', 'characters', 'combos', 'settings'} <= seen:
         raise ValueError('The Electron library is missing required stores.')
     return result
