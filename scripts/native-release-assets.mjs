@@ -6,6 +6,7 @@ import { join } from 'node:path';
 export const nativeFeed = 'tauri-updates.json';
 export const releaseSuffixes = {
   windows: '-win-x64-setup.exe',
+  windowsPortable: '-win-x64-portable.zip',
   appImage: '-linux-x64.AppImage',
   deb: '-linux-x64.deb',
   macInstaller: '-mac-universal.dmg',
@@ -125,6 +126,7 @@ export async function assembleRelease({
     };
   }
   add(native, `Notation-Labs-${version}${releaseSuffixes.macInstaller}`);
+  add(native, `Notation-Labs-${version}${releaseSuffixes.windowsPortable}`);
   for (const path of assets.values()) await fileInfo(path);
   for (const [name, source] of assets)
     await copyFile(source, join(output, name));

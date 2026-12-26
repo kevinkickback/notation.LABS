@@ -8,7 +8,8 @@ import { assembleRelease } from '../../scripts/native-release-assets.mjs';
 
 const version = '1.10.0';
 const prefix = `Notation-Labs-${version}`;
-const packages = ['win-x64-setup.exe', 'linux-x64.AppImage', 'linux-x64.deb', 'mac-universal.app.tar.gz', 'mac-universal.dmg'];
+const signedPackages = ['win-x64-setup.exe', 'linux-x64.AppImage', 'linux-x64.deb', 'mac-universal.app.tar.gz'];
+const packages = [...signedPackages, 'mac-universal.dmg', 'win-x64-portable.zip'];
 const nativeNames = [
   ...packages.map((suffix) => `${prefix}-${suffix}`),
   'tauri-updates.json',
@@ -30,7 +31,7 @@ beforeEach(async () => {
   for (const suffix of packages) {
     const name = `${prefix}-${suffix}`;
     await writeFile(join(native, name), name);
-    if (!suffix.endsWith('.dmg')) await writeFile(join(native, `${name}.sig`), 'c2ln');
+    if (signedPackages.includes(suffix)) await writeFile(join(native, `${name}.sig`), 'c2ln');
   }
 });
 
@@ -62,6 +63,9 @@ it('offers Windows and DEB in the Electron feeds and leaves the first AppImage d
   expect(platforms['linux-x86_64-appimage'].url).toContain(`/v${version}/${prefix}-linux-x64.AppImage`);
   expect(platforms['windows-x86_64-nsis'].url).toContain(`/v${version}/${prefix}-win-x64-setup.exe`);
   expect(platforms['darwin-aarch64-app'].url).toContain(`/v${version}/${prefix}-mac-universal.app.tar.gz`);
+  expect(Object.values(platforms).map(({ url }) => url)).not.toContain(
+    `https://github.com/kevinkickback/notation.LABS/releases/download/v${version}/${prefix}-win-x64-portable.zip`,
+  );
   for (const { url, signature } of Object.values(platforms)) {
     const name = basename(new URL(url).pathname);
     expect(verifySignature).toHaveBeenCalledWith(join(native, name), signature);
