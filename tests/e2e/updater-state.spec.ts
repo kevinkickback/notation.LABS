@@ -20,6 +20,10 @@ test('checks, downloads, and installs a native update through the shared control
             return true;
           }
           if (command === 'install_native_update') {
+            if (!operations.includes('blocked-install')) {
+              operations.push('blocked-install');
+              throw 'Close Notation Labs and reopen it from the app menu before installing this update.';
+            }
             operations.push(`install:${data?.version}`);
             return null;
           }
@@ -44,6 +48,8 @@ test('checks, downloads, and installs a native update through the shared control
   });
   await page.getByRole('button', { name: 'Download Update' }).click();
   await page.getByRole('button', { name: 'Update ready to install', exact: true }).click();
+  await page.getByRole('button', { name: 'Restart and install' }).click();
+  await expect(page.getByText('Close Notation Labs and reopen it from the app menu before installing this update.')).toBeVisible();
   await page.getByRole('button', { name: 'Restart and install' }).click();
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'nativeUpdateOperations')))
     .toEqual(expect.arrayContaining(['check', 'download:2.0.0', 'install:2.0.0']));

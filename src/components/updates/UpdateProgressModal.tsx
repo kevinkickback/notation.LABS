@@ -141,8 +141,12 @@ export function UpdateProgressModal({
               onClick={() =>
                 void requestInstall(installUpdate, {
                   onSuccess: () => {},
-                  onError: () =>
-                    notify.error('Could not restart to install the update.'),
+                  onError: (error) =>
+                    notify.error(
+                      typeof error === 'string'
+                        ? error
+                        : 'Could not restart to install the update.',
+                    ),
                 })
               }
             >
