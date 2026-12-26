@@ -125,6 +125,10 @@ async function buildRelease() {
       '-Linux-Tauri.AppImage',
     );
   } else if (process.platform === 'darwin') {
+    // Use the ad-hoc identity in the macOS config even if the shell has Apple credentials.
+    for (const name of Object.keys(env)) {
+      if (name.startsWith('APPLE_')) delete env[name];
+    }
     env.TAURI_SIGNING_PRIVATE_KEY ||= readFileSync(
       env.TAURI_SIGNING_PRIVATE_KEY_PATH,
       'utf8',
@@ -148,7 +152,6 @@ async function buildRelease() {
       join(app, 'Contents/MacOS/notation-labs-tauri'),
     ]);
     run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
-    run('/usr/bin/xcrun', ['stapler', 'validate', app]);
     const disks = readdirSync(join(bundles, 'dmg')).filter((file) =>
       file.endsWith(`_${version}_universal.dmg`),
     );

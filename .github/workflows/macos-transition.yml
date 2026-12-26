@@ -33,7 +33,6 @@ jobs:
       - run: npm ci
       - name: Build the packaged test receiver
         env:
-          APPLE_SIGNING_IDENTITY: '-'
           REHEARSAL_MACHINE: ${{ matrix.machine }}
           NOTATION_PROFILE_READER: /usr/bin/false
         run: |
