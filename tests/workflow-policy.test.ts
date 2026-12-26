@@ -154,7 +154,7 @@ describe('workflow policy', () => {
     expect(workflow).toContain('Expected exactly one draft for $RELEASE_TAG');
     expect(workflow).toContain("select(.size <= 0)");
     expect(workflow).toContain('Release notes do not match the validated changelog.');
-    expect(validateReleaseStep).toContain('transition_tag=v1.10.0');
+    expect(validateReleaseStep).toContain('transition_tag=v1.10.1');
     expect(validateReleaseStep).toContain('grep -Fxq "$transition_tag" release-metadata/published-tags.txt');
     expect(validateReleaseStep).toContain('[[ "$transition_tag" == "$tag" ]]');
     expect(validateReleaseStep).toContain('cat .github/release-updater-key.sha256');
