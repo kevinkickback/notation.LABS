@@ -5,9 +5,9 @@ use std::{
     io::{self, BufReader, Read},
     os::windows::{ffi::OsStrExt, fs::MetadataExt},
     path::{Path, PathBuf},
-    process::Command,
+    process::{Child, Command, ExitStatus},
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::Storage::FileSystem::{
     MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
@@ -16,6 +16,8 @@ use windows_sys::Win32::Storage::FileSystem::{
 const BRIDGE: &str = include_str!("../../electron/windows-handoff-bridge.txt");
 const APP_EXE: &str = "Notation Labs.exe";
 const RECOVERY_EXE: &str = "Notation Labs Electron Recovery.exe";
+// Leave time for the profile reader's ten-minute limit and the WebView import.
+const HANDOFF_PROCESS_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 pub fn root(identifier: &str) -> io::Result<PathBuf> {
     env::var_os("LOCALAPPDATA")
@@ -299,15 +301,45 @@ fn remove_electron_files(target: &Path) -> io::Result<()> {
 }
 
 fn run(executable: &Path, args: &[&OsStr], description: &str) -> io::Result<()> {
-    let status = Command::new(executable)
+    let mut child = Command::new(executable)
         .args(args)
         .env_remove("WEBVIEW2_USER_DATA_FOLDER")
         .env_remove("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS")
-        .status()?;
+        .spawn()?;
+    let status = wait_for_handoff_process(&mut child, HANDOFF_PROCESS_TIMEOUT, description)?;
     if !status.success() {
         return Err(io::Error::other(format!("{description} failed ({status})")));
     }
     Ok(())
+}
+
+fn wait_for_handoff_process(
+    child: &mut Child,
+    timeout: Duration,
+    description: &str,
+) -> io::Result<ExitStatus> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if Instant::now() >= deadline {
+            // The child may exit between try_wait and kill. Reap it either way.
+            if let Err(error) = child.kill() {
+                if child.try_wait()?.is_none() {
+                    return Err(io::Error::other(format!(
+                        "{description} timed out and could not be stopped: {error}"
+                    )));
+                }
+            }
+            child.wait()?;
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("{description} timed out. Close Notation Labs and retry the installation."),
+            ));
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
@@ -373,6 +405,24 @@ fn replace(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod successor_tests {
     use super::*;
+
+    #[test]
+    fn stalled_handoff_process_is_stopped_and_reaped() {
+        let mut child = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Start-Sleep -Seconds 30",
+            ])
+            .spawn()
+            .unwrap();
+        let error =
+            wait_for_handoff_process(&mut child, Duration::from_millis(100), "Test verifier")
+                .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(!child.try_wait().unwrap().unwrap().success());
+    }
 
     #[test]
     fn native_successor_removes_electron_only_after_the_application_switch() {
