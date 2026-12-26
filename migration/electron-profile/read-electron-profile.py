@@ -170,6 +170,7 @@ def json_value(value):
         return None
     if isinstance(value, dict):
         result = {}
+        seen_keys = set()
         for key, item in value.items():
             # V8 can serialize a JavaScript object's array-index properties as
             # integers, even though JSON represents those properties as strings.
@@ -177,11 +178,11 @@ def json_value(value):
                 key = str(key)
             if not isinstance(key, str):
                 raise ValueError('An Electron record contains an unsupported key.')
-            if item is Deserializer.Undefined:
-                continue
-            if key in result:
+            if key in seen_keys:
                 raise ValueError('An Electron record contains duplicate property keys.')
-            result[key] = json_value(item)
+            seen_keys.add(key)
+            if item is not Deserializer.Undefined:
+                result[key] = json_value(item)
         return result
     if isinstance(value, list):
         return [json_value(item) for item in value]

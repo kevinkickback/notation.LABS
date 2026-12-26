@@ -20,8 +20,10 @@ class ProfileJsonTest(unittest.TestCase):
         })
 
     def test_rejects_duplicate_normalized_keys(self):
-        with self.assertRaisesRegex(ValueError, 'duplicate property keys'):
-            reader['encode']({1: 'first', '1': 'second'})
+        for first in ('first', reader['Deserializer'].Undefined):
+            with self.subTest(first=first):
+                with self.assertRaisesRegex(ValueError, 'duplicate property keys'):
+                    reader['encode']({1: first, '1': 'second'})
 
     def test_rejects_unsupported_key_types(self):
         for key in (-1, 2**32 - 1, False, 1.5):
