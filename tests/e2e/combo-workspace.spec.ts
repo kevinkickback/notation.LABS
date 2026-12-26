@@ -62,7 +62,8 @@ test('shares toolbar and collection motion while keeping combo reordering and ac
   await page.keyboard.press('Escape');
 
   await beta.hover();
-  await expect(beta).toHaveCSS('translate', '0px -2px');
+  await expect(beta).toHaveCSS('translate', 'none');
+  await expect(beta).toHaveCSS('box-shadow', 'none');
   await search.fill('Alpha');
   await expect(beta).toHaveCount(0);
   await expect(root).toHaveAttribute('data-combo-exit', '1');

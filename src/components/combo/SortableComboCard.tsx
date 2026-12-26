@@ -51,7 +51,6 @@ export function SortableComboCard({
     listeners,
     setNodeRef,
     setActivatorNodeRef,
-    active,
     transform,
     transition,
     isDragging,
@@ -68,7 +67,6 @@ export function SortableComboCard({
       ref={setNodeRef}
       aria-label={combo.name}
       data-combo-entry={combo.id}
-      data-sort-active={active ? '' : undefined}
       style={
         {
           transform: CSS.Transform.toString(transform),

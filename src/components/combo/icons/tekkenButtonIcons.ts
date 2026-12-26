@@ -15,29 +15,20 @@ function svgUrl(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export const TEKKEN_BUTTON_ICONS = {
-  '1': svgUrl(button1Svg),
-  '2': svgUrl(button2Svg),
-  '3': svgUrl(button3Svg),
-  '4': svgUrl(button4Svg),
-};
-
 export function getTekkenButtonIcon(
   button: string,
   accent?: string,
 ): string | undefined {
   if (button !== '1' && button !== '2' && button !== '3' && button !== '4')
     return undefined;
-  if (!accent) return TEKKEN_BUTTON_ICONS[button];
-
-  const { foreground } = getAccentAppearance(accent);
+  const { background, foreground } = getAccentAppearance(accent);
 
   // Recolor the active dot and add an inner ring so its position is visible
   // even when the accent matches the inactive dots.
   return svgUrl(
     BUTTON_SVGS[button]
-      .replace('#cd1d50', accent)
-      .replace('#a71333', `color-mix(in srgb, ${accent} 82%, black)`)
+      .replace('#cd1d50', background)
+      .replace('#a71333', `color-mix(in srgb, ${background} 82%, black)`)
       .replace(
         '<circle r="15.72" style="fill:url(#a)"/>',
         `$&<circle r="10" fill="none" stroke="${foreground}" stroke-width="3"/>`,

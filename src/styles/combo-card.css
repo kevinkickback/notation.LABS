@@ -15,11 +15,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--card);
-  transition:
-    border-color 140ms,
-    box-shadow 140ms,
-    translate var(--combo-hover-duration, 0ms) ease-out,
-    var(--combo-dnd-transition, transform 0ms);
+  transition: var(--combo-dnd-transition, none);
 }
 .dark .combo-card {
   --combo-demo-color: color-mix(
@@ -33,20 +29,6 @@
   --combo-difficulty-3: #fde047;
   --combo-difficulty-4: #fdba74;
   --combo-difficulty-5: #fca5a5;
-}
-.combo-card:hover {
-  box-shadow: 0 3px 12px rgb(0 0 0 / 3%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .combo-card {
-    --combo-hover-duration: 160ms;
-  }
-  .combo-card[data-sort-active] {
-    --combo-hover-duration: 0ms;
-  }
-  .combo-card:hover:not([data-sort-active]) {
-    translate: 0 -2px;
-  }
 }
 .combo-card.is-selected {
   outline: 2px solid var(--accent-text);

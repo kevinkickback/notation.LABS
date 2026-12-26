@@ -59,7 +59,6 @@ export const archiveVideoSchema = videoHeaderSchema.extend({
   path: z.string().regex(/^videos\/v-\d+\.bin$/),
   size: sizeSchema,
 });
-export type ArchiveVideo = z.infer<typeof archiveVideoSchema>;
 
 export function separateImage<T extends Game | Character>(
   record: T,

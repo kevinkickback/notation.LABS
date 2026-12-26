@@ -158,13 +158,15 @@ export function GameFormDialog({
     return {
       name: name.trim(),
       buttonLayout: parsedButtons,
-      buttonColors: Object.fromEntries(
-        parsedButtons.map((button, index) => [
-          button,
-          dialogButtonColors[button] ??
-            DEFAULT_BUTTON_PALETTE[index % DEFAULT_BUTTON_PALETTE.length],
-        ]),
-      ),
+      ...(notationProfile !== 'tekken' && {
+        buttonColors: Object.fromEntries(
+          parsedButtons.map((button, index) => [
+            button,
+            dialogButtonColors[button] ??
+              DEFAULT_BUTTON_PALETTE[index % DEFAULT_BUTTON_PALETTE.length],
+          ]),
+        ),
+      }),
       notes: notes.trim(),
       notationProfile,
       logoImage: cover.image,
@@ -348,7 +350,7 @@ export function GameFormDialog({
                     />
                   </div>
 
-                  {parsedButtons.length > 0 && (
+                  {notationProfile !== 'tekken' && parsedButtons.length > 0 && (
                     <div className="pt-3">
                       <Label className="mb-2 block text-sm font-medium">
                         Button Colors

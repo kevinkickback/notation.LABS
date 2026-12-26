@@ -32,6 +32,7 @@ export function ButtonColorDialog({
   game,
 }: ButtonColorDialogProps) {
   const { notationColors } = useSettings();
+  const usesButtonColors = game.notationProfile !== 'tekken';
   const [baseline, setBaseline] = useState<{
     gameId: string;
     colors: Map<string, string | undefined>;
@@ -82,18 +83,20 @@ export function ButtonColorDialog({
   const addButton = () => {
     if (!canAdd) return;
     setNewButtonName('');
-    void changeGame(({ buttonLayout, buttonColors }) =>
+    void changeGame(({ buttonLayout, buttonColors, notationProfile }) =>
       buttonLayout.includes(name)
         ? undefined
         : {
             buttonLayout: [...buttonLayout, name],
-            buttonColors: {
-              ...buttonColors,
-              [name]:
-                DEFAULT_BUTTON_PALETTE[
-                  buttonLayout.length % DEFAULT_BUTTON_PALETTE.length
-                ],
-            },
+            ...(notationProfile !== 'tekken' && {
+              buttonColors: {
+                ...buttonColors,
+                [name]:
+                  DEFAULT_BUTTON_PALETTE[
+                    buttonLayout.length % DEFAULT_BUTTON_PALETTE.length
+                  ],
+              },
+            }),
           },
     );
   };
@@ -106,12 +109,12 @@ export function ButtonColorDialog({
       >
         <DialogHeader>
           <DialogTitle accented className="wrap-anywhere">
-            Button Colors — {game.name}
+            {usesButtonColors ? 'Button Colors' : 'Game Buttons'} — {game.name}
           </DialogTitle>
         </DialogHeader>
         <DialogBody
           role="region"
-          aria-label="Game button colors"
+          aria-label={usesButtonColors ? 'Game button colors' : 'Game buttons'}
           tabIndex={0}
           className="-mx-1 px-1 focus-visible:outline-2 focus-visible:outline-ring"
         >
@@ -120,20 +123,25 @@ export function ButtonColorDialog({
               <ColorPickerRow
                 key={btn}
                 label={btn}
-                value={game.buttonColors?.[btn] || notationColors.direction}
-                onReset={() => resetColor(btn)}
+                onReset={usesButtonColors ? () => resetColor(btn) : undefined}
                 resetDisabled={
                   baseline?.gameId !== game.id ||
                   !baseline.colors.has(btn) ||
                   baseline.colors.get(btn) === game.buttonColors?.[btn]
                 }
-                onChange={(hex) =>
-                  void changeGame(({ buttonLayout, buttonColors }) =>
-                    buttonLayout.includes(btn) && buttonColors?.[btn] !== hex
-                      ? { buttonColors: { ...buttonColors, [btn]: hex } }
-                      : undefined,
-                  )
-                }
+                {...(usesButtonColors
+                  ? {
+                      value:
+                        game.buttonColors?.[btn] || notationColors.direction,
+                      onChange: (hex: string) =>
+                        void changeGame(({ buttonLayout, buttonColors }) =>
+                          buttonLayout.includes(btn) &&
+                          buttonColors?.[btn] !== hex
+                            ? { buttonColors: { ...buttonColors, [btn]: hex } }
+                            : undefined,
+                        ),
+                    }
+                  : {})}
                 onRemove={() =>
                   void changeGame(({ buttonLayout, buttonColors }) => {
                     if (!buttonLayout.includes(btn)) return;

@@ -19,20 +19,12 @@ export type {
   UserSettings,
 } from './schemas';
 
-import type { Character, Combo, Game } from './schemas';
-
 export type GameSort =
   | 'name-asc'
   | 'name-desc'
   | 'characters'
   | 'combos'
   | 'modified';
-
-export interface ShareableCombo {
-  combo: Combo;
-  character: Character;
-  game: Game;
-}
 
 export interface IGDBSearchResult {
   igdbId: number;

@@ -3,8 +3,8 @@ import { useState } from 'react';
 
 interface ColorPickerRowProps {
   label: string;
-  value: string;
-  onChange: (hex: string) => void;
+  value?: string;
+  onChange?: (hex: string) => void;
   onRemove?: () => void;
   onReset?: () => void;
   resetDisabled?: boolean;
@@ -25,33 +25,40 @@ export function ColorPickerRow({
       <span className="text-sm w-8 shrink-0 truncate" title={label}>
         {label}
       </span>
-      <label className="relative w-10 h-7 rounded border border-border cursor-pointer overflow-hidden shrink-0 focus-within:ring-2 focus-within:ring-ring">
-        <div className="absolute inset-0" style={{ backgroundColor: value }} />
-        <input
-          type="color"
-          aria-label={`Choose color for ${label}`}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-        />
-      </label>
-      <input
-        type="text"
-        aria-label={`Hex color for ${label}`}
-        value={editHex ?? value}
-        onChange={(e) => {
-          const draft = e.target.value;
-          setEditHex(draft);
-          const trimmed = draft.trim();
-          const hex = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
-          if (/^#[0-9a-fA-F]{6}$/.test(hex)) onChange(hex);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-        }}
-        onBlur={() => setEditHex(null)}
-        className="text-xs font-mono w-[4.5rem] bg-transparent border-b border-dashed border-muted-foreground/40 focus:outline-none focus:border-accent-text"
-      />
+      {onChange && value !== undefined && (
+        <>
+          <label className="relative w-10 h-7 rounded border border-border cursor-pointer overflow-hidden shrink-0 focus-within:ring-2 focus-within:ring-ring">
+            <div
+              className="absolute inset-0"
+              style={{ backgroundColor: value }}
+            />
+            <input
+              type="color"
+              aria-label={`Choose color for ${label}`}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+            />
+          </label>
+          <input
+            type="text"
+            aria-label={`Hex color for ${label}`}
+            value={editHex ?? value}
+            onChange={(e) => {
+              const draft = e.target.value;
+              setEditHex(draft);
+              const trimmed = draft.trim();
+              const hex = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+              if (/^#[0-9a-fA-F]{6}$/.test(hex)) onChange(hex);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            onBlur={() => setEditHex(null)}
+            className="text-xs font-mono w-[4.5rem] bg-transparent border-b border-dashed border-muted-foreground/40 focus:outline-none focus:border-accent-text"
+          />
+        </>
+      )}
       {onReset && (
         <button
           type="button"
