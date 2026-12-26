@@ -32,6 +32,18 @@ describe('workflow policy', () => {
     expect(workflow).not.toMatch(/^\s*pull_request(?:_target)?:/m);
   });
 
+  test('builds macOS with ad-hoc signing and keeps updater signing enabled', async () => {
+    const [workflow, builder] = await Promise.all([
+      readWorkflow('release.yml'),
+      readFile(resolve(process.cwd(), 'scripts', 'build-native-release.mjs'), 'utf8'),
+    ]);
+
+    expect(builder).toContain("macOS: { signingIdentity: '-' }");
+    expect(builder).toContain('createUpdaterArtifacts: true');
+    expect(workflow).toContain('TAURI_SIGNING_PRIVATE_KEY:');
+    expect(workflow).not.toMatch(/(?:secrets|vars)\.APPLE_/);
+  });
+
   test('creates a complete draft only from a protected current-main dispatch', async () => {
     const workflow = await readWorkflow('release.yml');
 

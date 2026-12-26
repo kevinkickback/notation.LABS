@@ -251,26 +251,12 @@ jobs:
           spctl --assess --type install "$pkg"
           sudo installer -pkg "$pkg" -target /
           echo "NOTATION_PROFILE_READER_PYTHON=/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13" >> "$GITHUB_ENV"
-      - name: Prepare macOS notarization key
-        if: runner.os == 'macOS'
-        env:
-          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-        run: |
-          test -n "$APPLE_API_PRIVATE_KEY"
-          umask 077
-          printf '%s' "$APPLE_API_PRIVATE_KEY" > "$RUNNER_TEMP/notation-notary.p8"
-          printf 'APPLE_API_KEY_PATH=%s\n' "$RUNNER_TEMP/notation-notary.p8" >> "$GITHUB_ENV"
       - name: Build and sign native packages
         run: npm run build:native-release
         env:
           NOTATION_UPDATER_PUBLIC_KEY: ${{ vars.NOTATION_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && vars.APPLE_SIGNING_IDENTITY || '' }}
-          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && vars.APPLE_API_ISSUER || '' }}
-          APPLE_API_KEY: ${{ runner.os == 'macOS' && vars.APPLE_API_KEY || '' }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: native-build-${{ matrix.os }}
