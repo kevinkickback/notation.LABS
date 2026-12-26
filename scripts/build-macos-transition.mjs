@@ -36,7 +36,7 @@ function run(file, args) {
 }
 
 function verifyReleaseApp(app, executable) {
-  run('/usr/bin/lipo', ['-verify_arch', 'x86_64', 'arm64', executable]);
+  run('/usr/bin/lipo', [executable, '-verify_arch', 'x86_64', 'arm64']);
   run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
   run('/usr/bin/xcrun', ['stapler', 'validate', app]);
   run('/usr/sbin/spctl', ['--assess', '--type', 'execute', app]);

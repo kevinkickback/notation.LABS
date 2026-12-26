@@ -148,10 +148,10 @@ async function buildRelease() {
     const bundles = join(target, 'universal-apple-darwin/release/bundle');
     const app = join(bundles, 'macos/Notation Labs (Tauri).app');
     run('/usr/bin/lipo', [
+      join(app, 'Contents/MacOS/notation-labs-tauri'),
       '-verify_arch',
       'x86_64',
       'arm64',
-      join(app, 'Contents/MacOS/notation-labs-tauri'),
     ]);
     run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
     const disks = readdirSync(join(bundles, 'dmg')).filter((file) =>

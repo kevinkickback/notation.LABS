@@ -54,6 +54,18 @@ describe('workflow policy', () => {
     expect(setup).toMatch(/shasum -a 256 -c[\s\S]*pkgutil --check-signature[\s\S]*BMM5U3QVKW[\s\S]*spctl --assess[\s\S]*sudo installer/);
   });
 
+  test.each([
+    ['build-native-release.mjs', "join(app, 'Contents/MacOS/notation-labs-tauri')"],
+    ['build-macos-transition.mjs', 'executable'],
+  ])('passes the binary before both architectures to lipo in %s', async (script, binary) => {
+    const builder = await readFile(resolve(process.cwd(), 'scripts', script), 'utf8');
+
+    const command = builder.match(/run\('\/usr\/bin\/lipo', \[([^\]]+)\]\)/)?.[1];
+    expect(command?.replace(/\s+/g, ' ').trim().replace(/,$/, '')).toBe(
+      `${binary}, '-verify_arch', 'x86_64', 'arm64'`,
+    );
+  });
+
   test('creates a complete draft only from a protected current-main dispatch', async () => {
     const workflow = await readWorkflow('release.yml');
 
