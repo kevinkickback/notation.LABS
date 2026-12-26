@@ -19,6 +19,7 @@ import {
   packageProfileReader,
   profileReaderWorkspace,
 } from './package-profile-reader.mjs';
+import { downloadWebviewBootstrapper } from './windows-webview-bootstrapper.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const key = releaseKey();
@@ -46,12 +47,12 @@ const env = {
 const readerWorkspace = await profileReaderWorkspace();
 try {
   env.NOTATION_PROFILE_READER = await packageProfileReader(readerWorkspace);
-  buildRelease();
+  await buildRelease();
 } finally {
   rmSync(readerWorkspace, { force: true, recursive: true });
 }
 
-function buildRelease() {
+async function buildRelease() {
   const out = resolve(
     root,
     process.env.NOTATION_NATIVE_OUTPUT || 'release/native',
@@ -98,10 +99,12 @@ function buildRelease() {
       [cachedNsis, systemNsis].find(existsSync) ||
       'makensis';
     const file = join(out, `${prefix}-Win-Tauri.exe`);
+    const bootstrapper = await downloadWebviewBootstrapper(readerWorkspace);
     run(compiler, [
       `/DOUTPUT_FILE=${file}`,
       `/DNATIVE_FILE=${join(target, 'release/notation-labs-tauri.exe')}`,
       `/DELECTRON_GUID=${appGuid}`,
+      `/DWEBVIEW2_BOOTSTRAPPER=${bootstrapper}`,
       `/DAPP_VERSION=${version}`,
       join(root, 'src-tauri/windows/successor.nsi'),
     ]);
@@ -137,7 +140,7 @@ function buildRelease() {
       }),
     );
     const bundles = join(target, 'universal-apple-darwin/release/bundle');
-    const app = join(bundles, 'macos/Notation Labs.app');
+    const app = join(bundles, 'macos/Notation Labs (Tauri).app');
     run('/usr/bin/lipo', [
       '-verify_arch',
       'x86_64',
@@ -153,7 +156,7 @@ function buildRelease() {
       throw new Error('Expected one universal macOS disk image.');
     collect(join(bundles, 'dmg', disks[0]), '-Mac-Tauri.dmg', false);
     collect(
-      join(bundles, 'macos/Notation Labs.app.tar.gz'),
+      join(bundles, 'macos/Notation Labs (Tauri).app.tar.gz'),
       '-Mac-Tauri.app.tar.gz',
     );
   } else {

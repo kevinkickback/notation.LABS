@@ -55,6 +55,6 @@ jobs:
           npm run build:tauri -- --bundles app --config '{"identifier":"com.notationlabs.rehearsal"}'
       - name: Verify snapshot rejection, recovery, and restart
         run: |
-          app='src-tauri/target/release/bundle/macos/Notation Labs.app'
+          app='src-tauri/target/release/bundle/macos/Notation Labs (Tauri).app'
           codesign --verify --deep --strict "$app"
           node scripts/rehearse-macos-transition.mjs "$app"

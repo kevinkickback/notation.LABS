@@ -253,6 +253,14 @@ pub async fn install_native_update(
     app: AppHandle,
     state: State<'_, AppUpdates>,
 ) -> Result<(), &'static str> {
+    #[cfg(target_os = "linux")]
+    if bundle_type() == Some(BundleType::Deb)
+        && crate::linux_debian_cleanup::elevation_is_restricted()
+    {
+        return Err(
+            "Close Notation Labs and reopen it from the app menu before installing this update.",
+        );
+    }
     let offer = state.offer.try_lock().map_err(|_| BUSY)?;
     let valid = offer
         .as_ref()

@@ -56,7 +56,7 @@ run(process.execPath, [
   'universal-apple-darwin',
 ]);
 const bundles = join(target, 'universal-apple-darwin/release/bundle');
-const app = join(bundles, 'macos/Notation Labs.app');
+const app = join(bundles, 'macos/Notation Labs (Tauri).app');
 verifyReleaseApp(app, join(app, 'Contents/MacOS/notation-labs-tauri'));
 
 const disks = readdirSync(join(bundles, 'dmg')).filter((name) =>

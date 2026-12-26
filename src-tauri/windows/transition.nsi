@@ -8,10 +8,12 @@ ShowInstDetails show
 
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "${__FILEDIR__}\webview2.nsh"
 
 Page instfiles
 
 Section
+  !insertmacro EnsureWebView2
   SetRegView 64
   ReadRegStr $0 HKCU "Software\${ELECTRON_GUID}" "InstallLocation"
   ${If} $0 == ""

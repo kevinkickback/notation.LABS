@@ -22,6 +22,10 @@ const REMOVE_FLAG: &str = "--remove-migrated-electron";
 const PACKAGE_KIT: &str = "org.freedesktop.PackageKit";
 const TRANSACTION: &str = "org.freedesktop.PackageKit.Transaction";
 
+pub fn elevation_is_restricted() -> bool {
+    unsafe { libc::prctl(libc::PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) == 1 }
+}
+
 fn diversion_owner() -> io::Result<String> {
     let output = Command::new("/usr/bin/dpkg-divert")
         .env_clear()
@@ -65,7 +69,7 @@ pub fn ask_to_remove_electron() -> io::Result<()> {
     check_electron_can_be_removed()?;
     // Electron's relaunch process can inherit no_new_privs. PackageKit runs
     // the removal under the system's package-manager authorization policy.
-    if unsafe { libc::prctl(libc::PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) } == 1 {
+    if elevation_is_restricted() {
         return remove_with_packagekit(package_id);
     }
     if Command::new("/usr/bin/pkexec")

@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{webview::NewWindowResponse, Manager};
 
 mod app_updates;
@@ -13,7 +13,7 @@ mod windows_handoff;
 #[cfg(all(windows, feature = "windows-transition"))]
 mod windows_transition;
 
-struct Verification(Option<String>);
+struct Verification(Option<String>, AtomicBool);
 
 fn is_external_web_link(url: &tauri::Url) -> bool {
     url.scheme() == "https"
@@ -52,6 +52,7 @@ fn finish_desktop_transition_verification(
         if success {
             use std::io::Write;
             use tauri::Manager;
+            mode.1.store(false, Ordering::Release);
             app.get_webview_window("main")
                 .ok_or("Missing main window")?
                 .show()
@@ -175,7 +176,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app_updates::AppUpdates::default())
-        .manage(Verification(verification))
+        .manage(Verification(verification, AtomicBool::new(verifying)))
         .manage(windows_handoff::WindowsHandoff::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -206,6 +207,7 @@ fn main() {
             let window = tauri::WebviewWindowBuilder::from_config(app, config)?.visible(!verifying);
             #[cfg(all(windows, feature = "windows-transition"))]
             let window = window.data_directory(data_directory);
+            let handle = app.handle().clone();
             window
                 .on_navigation(move |url| {
                     if cfg!(all(debug_assertions, not(feature = "custom-protocol")))
@@ -222,7 +224,9 @@ fn main() {
                     url.scheme() == scheme && url.host_str() == Some(host) && url.port().is_none()
                 })
                 .on_new_window(move |url, _| {
-                    if !verifying && is_external_web_link(&url) {
+                    if !handle.state::<Verification>().1.load(Ordering::Acquire)
+                        && is_external_web_link(&url)
+                    {
                         if let Err(error) = open::that_detached(url.as_str()) {
                             eprintln!("Could not open the link in the system browser: {error}");
                         }

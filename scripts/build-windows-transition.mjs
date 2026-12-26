@@ -3,14 +3,18 @@ import { createHash } from 'node:crypto';
 import {
   createReadStream,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UUID } from 'builder-util-runtime';
 import { writeTransitionUpdateMetadata } from './native-release-assets.mjs';
+import { downloadWebviewBootstrapper } from './windows-webview-bootstrapper.mjs';
 
 if (process.platform !== 'win32')
   throw new Error('Windows Setup must be built on Windows.');
@@ -67,12 +71,19 @@ const output = join(
   `Notation-Labs-${version}-Win-Transition${testAppId ? '-Test' : ''}.exe`,
 );
 mkdirSync(join(root, 'release'), { recursive: true });
-run(compiler, [
-  `/DOUTPUT_FILE=${output}`,
-  `/DNATIVE_FILE=${join(root, 'src-tauri/target', testAppId ? 'debug' : 'release', 'notation-labs-tauri.exe')}`,
-  `/DELECTRON_GUID=${guid}`,
-  join(root, 'src-tauri/windows/transition.nsi'),
-]);
+const workspace = mkdtempSync(join(tmpdir(), 'notation-webview2-'));
+try {
+  const bootstrapper = await downloadWebviewBootstrapper(workspace);
+  run(compiler, [
+    `/DOUTPUT_FILE=${output}`,
+    `/DNATIVE_FILE=${join(root, 'src-tauri/target', testAppId ? 'debug' : 'release', 'notation-labs-tauri.exe')}`,
+    `/DELECTRON_GUID=${guid}`,
+    `/DWEBVIEW2_BOOTSTRAPPER=${bootstrapper}`,
+    join(root, 'src-tauri/windows/transition.nsi'),
+  ]);
+} finally {
+  rmSync(workspace, { recursive: true, force: true });
+}
 const hash = createHash('sha512');
 for await (const chunk of createReadStream(output)) hash.update(chunk);
 const filename = basename(output);

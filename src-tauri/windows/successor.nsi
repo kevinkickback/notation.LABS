@@ -13,6 +13,7 @@ VIAddVersionKey "LegalCopyright" "notation.LABS contributors"
 
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "${__FILEDIR__}\webview2.nsh"
 !define APP_KEY "Software\${ELECTRON_GUID}"
 !define NATIVE_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ELECTRON_GUID}"
 !define PREVIOUS_NATIVE_UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\NotationLabsTauri"
@@ -20,6 +21,7 @@ VIAddVersionKey "LegalCopyright" "notation.LABS contributors"
 Page instfiles
 
 Section
+  !insertmacro EnsureWebView2
   SetRegView 64
   ReadRegStr $INSTDIR HKCU "${APP_KEY}" "InstallLocation"
   ${If} $INSTDIR == ""
